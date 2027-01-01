@@ -8,7 +8,7 @@ import { people, seeded } from './helpers.ts';
 
 /** Skips placing parts, so a test can set up its own course. */
 function racing(count: number, parts: [PartKind, number, number, string][] = []) {
-  const g = new TrapRun(people(count), () => 0);
+  const g = new TrapRun(people(count), 8, () => 0);
   g.parts = parts.map(([kind, x, y, owner]) => ({ kind, x, y, owner, w: PARTS[kind].w, h: PARTS[kind].h }));
   for (const b of g.builders.values()) b.placed = true;
   g.update(0);
@@ -80,7 +80,7 @@ test('springs launch, and arrows stop at walls', () => {
 });
 
 test('parts can only go in free space, and bombs only on parts', () => {
-  const g = new TrapRun(people(2), () => 0);
+  const g = new TrapRun(people(2), 8, () => 0);
   const at = (kind: PartKind, x: number, y: number) => g.canPlace(kind, { x, y, w: PARTS[kind].w, h: PARTS[kind].h });
   assert.equal(at('plank', 300, 300), true);
   assert.equal(at('plank', 20, 560), false, 'on the start');
@@ -92,7 +92,7 @@ test('parts can only go in free space, and bombs only on parts', () => {
 });
 
 test('offers always include something helpful, and time limits keep the game moving', () => {
-  const g = new TrapRun(people(4), seeded(3));
+  const g = new TrapRun(people(4), 8, seeded(3));
   let rounds = 0;
   for (let t = 0; t < 2000 && !g.over; t += 0.05) {
     if (g.phase === 'place' && g.round > rounds) {

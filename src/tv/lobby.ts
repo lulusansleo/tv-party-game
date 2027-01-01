@@ -1,8 +1,10 @@
 import { Scene } from 'phaser';
 import type { GameObjects } from 'phaser';
+import { Tournament } from '../games/tournament.ts';
 import { SLOTS } from '../shared/protocol.ts';
 import { MUTED, PANEL, text } from './look.ts';
-import { GAMES } from './menu.ts';
+import { GAMES, TOURNAMENT } from './menu.ts';
+import type { Session } from './menu.ts';
 import { listen, room, showOnPhone } from './net.ts';
 
 const QR_SIZE = 380;
@@ -33,12 +35,15 @@ export class LobbyScene extends Scene {
       text(this, x + 20, y + 41, slot.shape, 36, slot.color).setOrigin(0, 0.5);
       return text(this, x + 76, y + 41, '', 28).setOrigin(0, 0.5);
     });
-    text(this, 560, 568, GAMES.map((g) => `${g.name}: ${g.about.toLowerCase()} (${g.needs} or more players)`).join('\n'), 22, MUTED, false);
+    text(this, 560, 568, `${GAMES.map((g) => g.name).join('  ·  ')}\nOr play them all in a tournament, with 3 or more players.`, 22, MUTED, false).setLineSpacing(8);
 
     listen({
       act: (_key, act) => {
-        const game = act.a === 'game' && GAMES.find((g) => g.id === act.id);
-        if (game && this.here() >= game.needs) this.scene.start(game.id);
+        if (act.a !== 'game') return;
+        const entry = [TOURNAMENT, ...GAMES].find((g) => g.id === act.id)!;
+        if (this.here() < entry.needs) return;
+        const tournament = entry.id === 'tournament' ? new Tournament() : null;
+        this.scene.start(tournament?.next ?? entry.id, { tournament } satisfies Session);
       },
     });
   }
@@ -55,7 +60,7 @@ export class LobbyScene extends Scene {
             ? 'Use the same Wi-Fi as the TV.'
             : 'Pick a game on any phone.',
     );
-    const games = GAMES.map(({ id, name, about, needs }) => ({ id, name, about, needs }));
+    const games = [TOURNAMENT, ...GAMES].map(({ id, name, about, needs }) => ({ id, name, about, needs }));
     for (const p of room.players) showOnPhone(p.key, { v: 'lobby', players: here, games });
     this.cards.forEach((card, slot) => {
       const p = room.players.find((x) => x.slot === slot);

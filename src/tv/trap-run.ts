@@ -3,14 +3,9 @@ import { PARTS, TrapRun } from '../games/trap-run.ts';
 import type { Part, PartKind } from '../games/trap-run.ts';
 import { WORLD } from '../shared/physics.ts';
 import type { Rect } from '../shared/physics.ts';
+import { Avatars } from './avatar.ts';
 import { GameScene } from './game-scene.ts';
 import { INK, look, number, PANEL, text, TopBar } from './look.ts';
-
-interface Avatar {
-  box: GameObjects.Container;
-  tag: GameObjects.Text;
-  eyes: GameObjects.Rectangle[];
-}
 
 interface GhostView {
   kind: PartKind;
@@ -23,7 +18,7 @@ export class TrapRunScene extends GameScene<TrapRun> {
   private title!: GameObjects.Text;
   private parts = new Map<Part, GameObjects.Graphics>();
   private arrows = new Map<Part, GameObjects.Rectangle>();
-  private avatars = new Map<string, Avatar>();
+  private avatars!: Avatars;
   private ghosts = new Map<string, GhostView>();
   private board: GameObjects.Container | null = null;
 
@@ -32,7 +27,8 @@ export class TrapRunScene extends GameScene<TrapRun> {
   }
 
   create() {
-    for (const m of [this.parts, this.arrows, this.avatars, this.ghosts]) m.clear();
+    for (const m of [this.parts, this.arrows, this.ghosts]) m.clear();
+    this.avatars = new Avatars(this);
     this.board = null;
     const { platforms, flag } = this.rules.level;
     for (const p of platforms) {
@@ -121,37 +117,12 @@ export class TrapRunScene extends GameScene<TrapRun> {
 
   private drawRunners() {
     const g = this.rules;
-    for (const [key, a] of this.avatars) {
-      if (g.runners.has(key)) continue;
-      a.box.destroy();
-      a.tag.destroy();
-      this.avatars.delete(key);
-    }
-    for (const [key, r] of g.runners) {
-      const { body: b } = r;
-      let a = this.avatars.get(key);
-      if (!a) {
-        a = this.makeAvatar(key);
-        this.avatars.set(key, a);
-      }
-      const blend = g.phase === 'run' && r.state === 'running' ? g.blend : 1;
-      const x = r.lastX + (b.x - r.lastX) * blend + b.w / 2;
-      const y = r.lastY + (b.y - r.lastY) * blend + b.h / 2;
-      a.box.setPosition(x, y).setAlpha(r.state === 'out' ? 0.3 : 1).setAngle(r.state === 'out' ? 90 : 0);
-      a.tag.setPosition(x, y - b.h / 2 - 4).setVisible(r.state !== 'out');
-      if (b.vx) a.eyes.forEach((eye, i) => eye.setX((i ? 8 : -8) + Math.sign(b.vx) * 5));
-    }
-  }
-
-  private makeAvatar(key: string): Avatar {
-    const { color, shape } = look(key);
-    const skin = this.add.graphics().fillStyle(number(color)).fillRoundedRect(-20, -24, 40, 48, 10);
-    const eyes = [-8, 8].map((x) => this.add.rectangle(x, -6, 6, 12, INK));
-    return {
-      box: this.add.container(0, 0, [skin, ...eyes]).setDepth(3),
-      tag: text(this, 0, 0, shape, 24, color).setOrigin(0.5, 1).setDepth(4),
-      eyes,
-    };
+    const state = (key: string) => g.runners.get(key)!.state;
+    this.avatars.update(
+      g.runners,
+      (key) => (g.phase === 'run' && state(key) === 'running' ? g.blend : 1),
+      (key) => state(key) === 'out',
+    );
   }
 
   /** The points from the round that just ended. */

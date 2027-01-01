@@ -1,6 +1,7 @@
 import { connect } from '../shared/connect.ts';
 import { MAX_NAME_LENGTH, MAX_TITLE_LENGTH, SLOTS, WORLD_PER_SWIPE } from '../shared/protocol.ts';
 import type { Act, PhoneMessage, ServerToPhone, View } from '../shared/protocol.ts';
+import { makeAim } from './aim.ts';
 import { el } from './dom.ts';
 import { makeDrawing } from './draw.ts';
 import { makePad } from './pad.ts';
@@ -121,7 +122,9 @@ function makeScreen(view: View): Screen {
         ),
       );
     case 'pad':
-      return makePad((buttons) => link.send({ t: 'input', buttons }));
+      return makePad(view.keys === 'turn', (buttons) => link.send({ t: 'input', buttons }));
+    case 'aim':
+      return makeAim(SLOTS[slot!].color, act);
     case 'place':
       return placeScreen(view);
     case 'draw':
@@ -141,8 +144,9 @@ function makeScreen(view: View): Screen {
       return page(
         badge(),
         el('h1', { text: view.title }),
-        el('button', { text: 'Play again', onclick: () => act({ a: 'again' }) }),
-        el('button', { class: 'quiet', text: 'Pick another game', onclick: () => act({ a: 'quit' }) }),
+        el('p', { text: view.text }),
+        el('button', { text: view.again, onclick: () => act({ a: 'again' }) }),
+        el('button', { class: 'quiet', text: view.quit, onclick: () => act({ a: 'quit' }) }),
       );
     case 'wait':
       return page(badge(), el('h1', { text: view.title }), el('p', { text: view.text ?? '' }));

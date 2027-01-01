@@ -116,8 +116,11 @@ export class TrapRun implements Game {
   private roundsWithoutWinner = 0;
   private solid: Platform[] = [];
 
-  constructor(players: readonly PlayerInfo[], random: Random = Math.random) {
+  readonly rounds: number;
+
+  constructor(players: readonly PlayerInfo[], rounds = MAX_ROUNDS, random: Random = Math.random) {
     this.players = players;
+    this.rounds = rounds;
     this.random = random;
     this.level = LEVELS[Math.floor(random() * LEVELS.length)];
     this.startPlacing();
@@ -129,7 +132,7 @@ export class TrapRun implements Game {
     if (this.phase === 'score') return { v: 'wait', title: this.headline, text: 'Next round soon' };
     if (this.phase === 'run') {
       if (!runner) return { v: 'wait', title: 'You play next round' };
-      if (runner.state === 'running') return { v: 'pad' };
+      if (runner.state === 'running') return { v: 'pad', keys: 'jump' };
       return runner.state === 'home' ? { v: 'wait', title: 'You made it!' } : { v: 'wait', title: 'You are out!' };
     }
     if (!builder) return { v: 'wait', title: 'You play next round' };
@@ -173,7 +176,7 @@ export class TrapRun implements Game {
         this.stepRun();
       }
     } else if (this.timeLeft === 0) {
-      if (this.round >= MAX_ROUNDS || Math.max(0, ...this.scores.values()) >= WIN_SCORE) this.over = true;
+      if (this.round >= this.rounds || Math.max(0, ...this.scores.values()) >= WIN_SCORE) this.over = true;
       else this.startPlacing();
     }
   }

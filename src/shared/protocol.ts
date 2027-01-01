@@ -27,18 +27,22 @@ export interface PlayerInfo {
   connected: boolean;
 }
 
-export type GameId = 'trap-run' | 'bad-art';
+export const GAME_IDS = ['trap-run', 'bad-art', 'trails', 'sumo', 'color-panic'] as const;
+export type GameId = (typeof GAME_IDS)[number];
+export type MenuId = GameId | 'tournament';
 
 /** What a phone shows. `hurry` adds a warning without resetting what the player was doing. */
 export type View = (
-  | { v: 'lobby'; players: number; games: { id: GameId; name: string; about: string; needs: number }[] }
-  | { v: 'pad' }
+  | { v: 'lobby'; players: number; games: { id: MenuId; name: string; about: string; needs: number }[] }
+  /** `turn` has only left and right. */
+  | { v: 'pad'; keys: 'jump' | 'turn' }
+  | { v: 'aim' }
   | { v: 'place'; round: number; parts: { name: string; about: string }[]; picked: number }
   | { v: 'draw'; round: number; prompt: string }
   | { v: 'write'; id: number; question: string; note?: string }
   | { v: 'vote'; id: number; question: string; options: { id: number; text: string }[] }
   | { v: 'wait'; title: string; text?: string }
-  | { v: 'results'; title: string }
+  | { v: 'results'; title: string; text: string; again: string; quit: string }
 ) & { hurry?: boolean };
 
 export interface Stroke {
@@ -50,12 +54,14 @@ export interface Stroke {
 
 /** What a player does on a phone screen. */
 export type Act =
-  | { a: 'game'; id: GameId }
+  | { a: 'game'; id: MenuId }
   | { a: 'again' }
   | { a: 'quit' }
   | { a: 'pick'; i: number }
   | { a: 'move'; dx: number; dy: number }
   | { a: 'place' }
+  /** x and y from -1 to 1. `go` launches. */
+  | { a: 'aim'; x: number; y: number; go: boolean }
   | ({ a: 'stroke'; i: number } & Stroke)
   /** Keeps only the first n strokes: undo and clear. */
   | { a: 'strokes'; n: number }
@@ -137,11 +143,13 @@ function parseAct(m: unknown): Act | null {
     case 'drawn':
       return { a: m.a };
     case 'game':
-      return m.id === 'trap-run' || m.id === 'bad-art' ? { a: 'game', id: m.id } : null;
+      return m.id === 'tournament' || GAME_IDS.includes(m.id as GameId) ? { a: 'game', id: m.id as MenuId } : null;
     case 'pick':
       return isIndex(m.i, 10) ? { a: 'pick', i: m.i } : null;
     case 'move':
       return Number.isFinite(m.dx) && Number.isFinite(m.dy) ? { a: 'move', dx: m.dx as number, dy: m.dy as number } : null;
+    case 'aim':
+      return Number.isFinite(m.x) && Number.isFinite(m.y) ? { a: 'aim', x: m.x as number, y: m.y as number, go: m.go === true } : null;
     case 'stroke': {
       const points = m.points;
       if (!isIndex(m.i, MAX_STROKES) || !isIndex(m.ink, 2) || !Array.isArray(points)) return null;

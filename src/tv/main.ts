@@ -1,8 +1,11 @@
 import { AUTO, Game, Scale } from 'phaser';
 import { WORLD } from '../shared/physics.ts';
 import { BadArtScene } from './bad-art.ts';
+import { ColorPanicScene } from './color-panic.ts';
 import { LobbyScene } from './lobby.ts';
 import { ResultsScene } from './results.ts';
+import { SumoScene } from './sumo.ts';
+import { TrailsScene } from './trails.ts';
 import { TrapRunScene } from './trap-run.ts';
 
 const game = new Game({
@@ -10,7 +13,7 @@ const game = new Game({
   parent: 'game',
   backgroundColor: '#14121f',
   scale: { mode: Scale.FIT, autoCenter: Scale.CENTER_BOTH, ...WORLD },
-  scene: [LobbyScene, TrapRunScene, BadArtScene, ResultsScene],
+  scene: [LobbyScene, TrapRunScene, BadArtScene, TrailsScene, SumoScene, ColorPanicScene, ResultsScene],
 });
 
 if (location.search.includes('debug')) Object.assign(window, { game });

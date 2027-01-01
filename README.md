@@ -7,6 +7,14 @@ Minigames on an Android TV for 3 to 8 players. Phones are the controllers: scan 
 - **Trap Run** (2 or more players): everyone adds one part to the course, then races to the flag. Finishing is worth 3 points, being first or alone 1 more, and each player your traps catch 1 more. If everyone finishes, or nobody does, no one scores. First to 12 points wins, or the leader after 8 rounds.
 - **Bad Art** (3 or more players): everyone draws a strange title. For each drawing, the others invent fake titles, then vote for the real one. You get a point for finding it, for each player you fool, and for each player who understands your drawing.
 
+Three quick games (2 or more players) give a point for every player you outlast:
+
+- **Trails**: you always move and leave a line. Touch a line or the edge and you are out.
+- **Sumo Balls**: drag and let go to launch your ball, and knock the others off a shrinking platform.
+- **Color Panic**: a color is called, then every other panel drops. Each call gives less time.
+
+**Tournament** (3 or more players) plays all five in a shorter form. Each game gives 5, 3, 2 and 1 points to the first four places.
+
 ## Run it
 
 Needs Node 22.18 or newer.
@@ -54,4 +62,4 @@ To add a game, write its rules in `src/games/`, draw them in a `GameScene` in `s
 
 `npm run check` and `npm test`. To play alone, open the phone page in several tabs with a different number in each: `/?player=1`, `/?player=2` and so on.
 
-With the server running, `node scripts/simulate.ts` plays both games with simulated phones and saves screenshots in `dist/shots`. It needs Google Chrome, or a Chromium path in `CHROME`.
+With the server running, `node scripts/simulate.ts` plays Trap Run and Bad Art with simulated phones, and `node scripts/simulate-tournament.ts` plays a tournament with all five games. Both save screenshots in `dist/shots`. They need Google Chrome, or a Chromium path in `CHROME`.

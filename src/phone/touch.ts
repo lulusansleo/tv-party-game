@@ -7,11 +7,13 @@ import { JUMP, LEFT, RIGHT } from '../shared/protocol.ts';
 export function buttonsAt(
   touches: readonly { clientX: number }[],
   area: { left: number; width: number },
+  turnOnly = false,
 ): number {
   let buttons = 0;
   for (const t of touches) {
     const at = (t.clientX - area.left) / area.width;
-    buttons |= at < 0.25 ? LEFT : at < 0.5 ? RIGHT : JUMP;
+    if (turnOnly) buttons |= at < 0.5 ? LEFT : RIGHT;
+    else buttons |= at < 0.25 ? LEFT : at < 0.5 ? RIGHT : JUMP;
   }
   return buttons;
 }

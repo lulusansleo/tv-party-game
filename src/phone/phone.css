@@ -27,8 +27,8 @@ input { font: inherit; font-size: 20px; width: min(100%, 420px); padding: 13px; 
 /* Centers short screens and lets long ones scroll. */
 .page { margin: auto; width: 100%; max-height: 100%; overflow-y: auto; display: flex; flex-direction: column; align-items: center; gap: 12px; padding: 12px 16px; text-align: center; }
 .page.top { margin-top: 0; }
-.badge { width: 84px; height: 84px; border-radius: 24px; background: var(--me); color: var(--dark); display: grid; place-items: center; font-size: 46px; }
-.choices { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 10px; width: min(100%, 720px); }
+.badge { flex: none; width: 84px; height: 84px; border-radius: 24px; background: var(--me); color: var(--dark); display: grid; place-items: center; font-size: 46px; }
+.choices { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 10px; width: min(100%, 720px); }
 .choices button { display: flex; flex-direction: column; gap: 2px; padding: 14px; }
 .choices small { font-weight: 400; }
 
@@ -44,6 +44,10 @@ input { font: inherit; font-size: 20px; width: min(100%, 420px); padding: 13px; 
 .parts button[aria-pressed='true'] { background: var(--me); color: var(--dark); }
 .parts small { display: block; font-weight: 400; font-size: 13px; }
 .track { flex: 1; min-height: 0; border: 3px dashed #56517a; border-radius: 24px; display: grid; place-items: center; color: #c3bfd8; font-weight: 400; touch-action: none; }
+
+.aim { position: relative; }
+.aim canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+.aim .track { pointer-events: none; }
 
 .draw { align-items: center; justify-content: center; }
 .draw .paper { touch-action: none; background: #fdfbf4; border-radius: 12px; flex: none; }

@@ -10,7 +10,7 @@ const LINE: Act = { a: 'stroke', i: 0, ink: 0, points: [1, 1, 9, 9] };
 
 /** A game where everyone has drawn, and the first drawing is waiting for titles. */
 function writing(count = 3) {
-  const g = new BadArt(people(count), seeded(5));
+  const g = new BadArt(people(count), 2, seeded(5));
   for (const p of g.players) {
     g.act(p.key, LINE);
     g.act(p.key, { a: 'drawn' });
@@ -75,7 +75,7 @@ test('no phone sees the real title early, apart from the artist', () => {
 });
 
 test('the game ends on time even if nobody does anything, and skips empty paper', () => {
-  const idle = new BadArt(people(3), seeded(1));
+  const idle = new BadArt(people(3), 2, seeded(1));
   idle.update(DRAW_SECONDS);
   assert.equal(idle.round, 2);
   idle.update(DRAW_SECONDS);
@@ -87,7 +87,7 @@ test('the game ends on time even if nobody does anything, and skips empty paper'
 });
 
 test('strokes can be undone, and a gap in the strokes is refused', () => {
-  const g = new BadArt(people(3), seeded(2));
+  const g = new BadArt(people(3), 2, seeded(2));
   const mine = g.drawings.find((d) => d.artist === 'p0')!;
   g.act('p0', { ...LINE, i: 2 });
   assert.equal(mine.strokes.length, 0);

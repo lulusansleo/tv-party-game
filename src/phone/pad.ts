@@ -5,12 +5,12 @@ import { buttonsAt } from './touch.ts';
 // Arrow keys and space, for trying the game from a laptop.
 const KEYBOARD: Record<string, number> = { ArrowLeft: LEFT, ArrowRight: RIGHT, ArrowUp: JUMP, Space: JUMP };
 
-/** The left, right and jump buttons. Returns the element and a function that stops listening. */
-export function makePad(onChange: (buttons: number) => void): { node: HTMLElement; stop: () => void } {
+/** The left and right buttons, with or without jump. Returns the element and a function that stops listening. */
+export function makePad(turnOnly: boolean, onChange: (buttons: number) => void): { node: HTMLElement; stop: () => void } {
   const keys = [
     { bit: LEFT, node: key('◀', 'Left') },
     { bit: RIGHT, node: key('▶', 'Right') },
-    { bit: JUMP, node: key('▲', 'Jump', ' wide') },
+    ...(turnOnly ? [] : [{ bit: JUMP, node: key('▲', 'Jump', ' wide') }]),
   ];
   const node = el('div', { class: 'fill' }, ...keys.map((k) => k.node));
   let buttons = 0;
@@ -24,7 +24,7 @@ export function makePad(onChange: (buttons: number) => void): { node: HTMLElemen
   // Every touch event lists all fingers, so a missed "finger up" can't leave a button stuck.
   const onTouch = (e: TouchEvent) => {
     e.preventDefault();
-    press(buttonsAt([...e.targetTouches], node.getBoundingClientRect()));
+    press(buttonsAt([...e.targetTouches], node.getBoundingClientRect(), turnOnly));
   };
   for (const type of ['touchstart', 'touchmove', 'touchend', 'touchcancel'] as const) {
     node.addEventListener(type, onTouch, { passive: false });

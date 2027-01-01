@@ -56,12 +56,12 @@ export class BadArt implements Game {
   private answers = new Map<string, Answer>();
   private step = 0;
 
-  constructor(players: readonly PlayerInfo[], random: Random = Math.random) {
+  constructor(players: readonly PlayerInfo[], maxRounds = 2, random: Random = Math.random) {
     this.players = players;
     this.random = random;
     this.cast = players.filter((p) => p.connected).map((p) => p.key);
     for (const key of this.cast) this.scores.set(key, 0);
-    this.rounds = this.cast.length <= 4 ? 2 : 1;
+    this.rounds = this.cast.length <= 4 ? maxRounds : 1;
     this.startDrawing();
   }
 

@@ -1,58 +1,124 @@
 import { Scene } from 'phaser';
-import type { GameId } from '../shared/protocol.ts';
+import type { GameObjects } from 'phaser';
+import { ranking, Tournament } from '../games/tournament.ts';
+import type { GameId, View } from '../shared/protocol.ts';
 import { look, MUTED, number, PANEL, text } from './look.ts';
-import { GAMES } from './menu.ts';
+import { gameById } from './menu.ts';
+import type { Session } from './menu.ts';
 import { listen, room, showOnPhone } from './net.ts';
 
-/** The final ranking of one game. */
+/** Between tournament games, the next one starts by itself after this long. */
+const NEXT_SECONDS = 20;
+
+/** The ranking after a game. In a tournament, the standings so far or the final winner. */
 export class ResultsScene extends Scene {
-  private ranks = new Map<string, number>();
+  private views = new Map<string, View>();
+  private session!: Session;
+  private id!: GameId;
+  private next: GameId | undefined;
+  private left = 0;
+  private footer!: GameObjects.Text;
 
   constructor() {
     super('results');
   }
 
-  create({ id, scores }: { id: GameId; scores: [string, number][] }) {
-    const game = GAMES.find((g) => g.id === id)!;
-    const sorted = [...scores].sort(([, a], [, b]) => b - a);
-    const rankOf = (score: number) => 1 + sorted.filter(([, s]) => s > score).length;
-    this.ranks = new Map(sorted.map(([key, score]) => [key, rankOf(score)]));
-    const winners = sorted.filter(([, s]) => rankOf(s) === 1).map(([key]) => look(key).name);
+  create({ tournament, id, scores }: Session & { id: GameId; scores: [string, number][] }) {
+    this.session = { tournament };
+    this.id = id;
+    this.next = tournament?.next;
+    this.left = NEXT_SECONDS;
+    const game = gameById(id);
+    const inGame = ranking(scores);
+    const rows = tournament ? ranking(tournament.totals) : inGame;
+    const names = (list: typeof rows) => list.filter((r) => r.place === 1).map((r) => look(r.key).name);
+    const wins = (list: typeof rows, what: string) => {
+      const first = names(list);
+      return first.length > 1 ? `${first.join(', ')} tie${what && ` for ${what}`}!` : `${first[0]} wins${what && ` ${what}`}!`;
+    };
 
-    text(this, 640, 50, winners.length > 1 ? `${winners.join(' and ')} tie!` : `${winners[0]} wins!`, 52).setOrigin(0.5, 0);
-    text(this, 640, 116, game.name, 26, MUTED, false).setOrigin(0.5, 0);
-    const best = Math.max(1, sorted[0]?.[1] ?? 1);
-    sorted.forEach(([key, score], i) => {
-      const { color, shape, name } = look(key);
-      const y = 190 + i * 58;
-      this.add.rectangle(330, y, 760, 46, PANEL).setOrigin(0);
-      const bar = this.add.rectangle(330, y, (760 * score) / best, 46, number(color), 0.45).setOrigin(0);
-      bar.scaleX = 0;
-      this.tweens.add({ targets: bar, scaleX: 1, duration: 700, delay: 200, ease: 'Cubic.out' });
-      text(this, 190, y + 23, `${this.ranks.get(key)}`, 28, MUTED).setOrigin(0.5);
-      text(this, 250, y + 23, shape, 30, color).setOrigin(0.5);
-      text(this, 350, y + 23, name, 26).setOrigin(0, 0.5);
-      text(this, 1070, y + 23, `${score}`, 28).setOrigin(1, 0.5);
-    });
-    text(this, 640, 676, 'Play again or pick another game on any phone', 22, MUTED, false).setOrigin(0.5);
+    const final = tournament && !this.next;
+    const title = text(this, 640, 50, final ? wins(rows, 'the tournament') : wins(inGame, tournament ? game.name : ''), 52).setOrigin(0.5, 0);
+    if (title.width > 1200) title.setScale(1200 / title.width);
+    const about = !tournament ? game.name : final ? `Last game: ${wins(inGame, game.name)}` : `Tournament standings after game ${tournament.played} of ${tournament.order.length}`;
+    text(this, 640, 118, about, 26, MUTED, false).setOrigin(0.5, 0);
+    this.drawRows(rows, tournament?.latest);
+    this.footer = text(this, 640, 676, '', 22, MUTED, false).setOrigin(0.5);
+
+    const places = new Map(rows.map((r) => [r.key, r.place]));
+    const placesInGame = new Map(inGame.map((r) => [r.key, r.place]));
+    this.views.clear();
+    for (const { key } of rows) {
+      const place = (this.next ? placesInGame : places).get(key);
+      const standing = tournament ? `${ordinal(places.get(key)!)} in the tournament with ${tournament.totals.get(key)} points` : '';
+      this.views.set(key, this.viewWith(!place ? 'Game over' : place === 1 ? 'You won!' : `You came ${ordinal(place)}`, final ? '' : standing));
+    }
 
     listen({
       act: (_key, act) => {
         if (act.a === 'quit') this.scene.start('lobby');
-        const here = room.players.filter((p) => p.connected).length;
-        if (act.a === 'again') this.scene.start(here >= game.needs ? id : 'lobby');
+        if (act.a === 'again') this.goOn();
       },
     });
   }
 
-  update() {
-    for (const p of room.players) {
-      const rank = this.ranks.get(p.key);
-      showOnPhone(p.key, { v: 'results', title: rank === 1 ? 'You won!' : rank ? `You came ${ordinal(rank)}` : 'Game over' });
+  update(_time: number, delta: number) {
+    for (const p of room.players) showOnPhone(p.key, this.views.get(p.key) ?? this.viewWith('Game over', ''));
+    if (!this.next) {
+      this.footer.setText('Play again or pick another game on any phone');
+      return;
     }
+    // Waits for enough players, so a tournament survives a break.
+    const ready = this.enough(this.next);
+    if (ready) this.left -= delta / 1000;
+    const name = gameById(this.next).name;
+    this.footer.setText(ready ? `Next: ${name}, in ${Math.max(0, Math.ceil(this.left))}` : `Next: ${name}. Waiting for more players.`);
+    if (this.left <= 0) this.goOn();
+  }
+
+  private goOn() {
+    const { tournament } = this.session;
+    if (this.next) {
+      if (this.enough(this.next)) this.scene.start(this.next, this.session);
+    } else if (!this.enough(this.id)) {
+      this.scene.start('lobby');
+    } else if (tournament) {
+      const again = new Tournament();
+      this.scene.start(again.next, { tournament: again } satisfies Session);
+    } else {
+      this.scene.start(this.id, this.session);
+    }
+  }
+
+  private enough(id: GameId): boolean {
+    return room.players.filter((p) => p.connected).length >= gameById(id).needs;
+  }
+
+  private viewWith(title: string, standing: string): View {
+    const { tournament } = this.session;
+    if (this.next) return { v: 'results', title, text: standing, again: `Next game: ${gameById(this.next).name}`, quit: 'End the tournament' };
+    return { v: 'results', title, text: standing, again: tournament ? 'New tournament' : 'Play again', quit: 'Pick another game' };
+  }
+
+  private drawRows(rows: { key: string; score: number; place: number }[], latest?: Map<string, number>) {
+    const best = Math.max(1, rows[0]?.score ?? 1);
+    rows.slice(0, 8).forEach(({ key, score, place }, i) => {
+      const { color, shape, name } = look(key);
+      const y = 184 + i * 58;
+      this.add.rectangle(330, y, 760, 46, PANEL).setOrigin(0);
+      const bar = this.add.rectangle(330, y, (760 * score) / best, 46, number(color), 0.45).setOrigin(0);
+      bar.scaleX = 0;
+      this.tweens.add({ targets: bar, scaleX: 1, duration: 700, delay: 200, ease: 'Cubic.out' });
+      text(this, 190, y + 23, String(place), 28, MUTED).setOrigin(0.5);
+      text(this, 250, y + 23, shape, 30, color).setOrigin(0.5);
+      text(this, 350, y + 23, name, 26).setOrigin(0, 0.5);
+      text(this, 1070, y + 23, String(score), 28).setOrigin(1, 0.5);
+      const gained = latest?.get(key);
+      if (gained) text(this, 1110, y + 23, `+${gained}`, 24, '#ffd23f').setOrigin(0, 0.5);
+    });
   }
 }
 
 function ordinal(n: number): string {
-  return `${n}${{ 2: 'nd', 3: 'rd' }[n] ?? 'th'}`;
+  return `${n}${{ 1: 'st', 2: 'nd', 3: 'rd' }[n] ?? 'th'}`;
 }

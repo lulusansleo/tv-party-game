@@ -1,75 +1,11 @@
 /**
- * Plays both games with simulated phones and saves screenshots.
+ * Plays Trap Run and Bad Art with simulated phones and saves screenshots.
  * Usage: npm start, then node scripts/simulate.ts [phones] [output folder]
  */
-import { mkdirSync } from 'node:fs';
-import { chromium } from 'playwright-core';
-import type { CDPSession, Page } from 'playwright-core';
+import { browser, check, drag, finish, out, phones, rules, shot, snap, touch, tv, until } from './phones.ts';
 
-const count = Number(process.argv[2] ?? 4);
-const out = process.argv[3] ?? 'dist/shots';
-const base = process.env.GAME_URL ?? 'http://localhost:3000';
-mkdirSync(out, { recursive: true });
-
-const browser = await chromium.launch({
-  executablePath: process.env.CHROME ?? '/usr/bin/google-chrome',
-  args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'],
-});
-const problems: string[] = [];
-const check = (ok: boolean, problem: string) => ok || problems.push(problem);
-const watch = (page: Page, who: string) => {
-  page.setDefaultTimeout(8000);
-  page.on('pageerror', (e) => problems.push(`${who}: ${e.message}`));
-  page.on('console', (m) => m.type() === 'error' && problems.push(`${who}: ${m.text()}`));
-};
-
-// Before the TV is open, a phone says what to do, and moves on by itself afterwards.
-const early = await (await browser.newContext({ viewport: { width: 390, height: 664 } })).newPage();
-watch(early, 'early phone');
-await early.goto(base);
-await early.click('text=Join >> nth=-1');
-await early.waitForSelector('text=Now open the game on the TV');
-await early.screenshot({ path: `${out}/0-no-tv.png` });
-
-const tv = await browser.newPage({ viewport: { width: 1280, height: 720 } });
-watch(tv, 'tv');
-await tv.goto(`${base}/tv?debug`);
-await early.waitForSelector('text=Trap Run');
-await early.close();
-const shot = (name: string) => tv.screenshot({ path: `${out}/${name}.png` });
-/** Reads the rules of the game being played. */
-const rules = <T>(read: (r: any) => T): Promise<T> =>
-  tv.evaluate(`(${read})((g => g.scene.getScenes(true)[0].rules)(window.game))`) as Promise<T>;
-const until = (read: (r: any) => unknown) =>
-  tv.waitForFunction(`(() => { const r = window.game.scene.getScenes(true)[0].rules; return r && (${read})(r); })()`);
-
-interface Phone { page: Page; cdp: CDPSession; portrait: boolean }
-const phones: Phone[] = [];
-for (let i = 0; i < count; i++) {
-  const portrait = i % 2 === 1;
-  const viewport = portrait ? { width: 390, height: 664 } : { width: 750, height: 342 };
-  const context = await browser.newContext({ viewport, hasTouch: true, isMobile: true });
-  const page = await context.newPage();
-  watch(page, `phone ${i + 1}`);
-  await page.goto(base);
-  await page.fill('input', ['Luan', 'Ana', 'Bo', 'Chloé', 'Dev', 'Emi', 'Farid', 'Maximilian12'][i]);
-  await page.click('text=Join >> nth=-1');
-  await page.waitForSelector('text=Trap Run');
-  phones.push({ page, cdp: await context.newCDPSession(page), portrait });
-}
-await tv.waitForTimeout(300);
 await shot('1-lobby');
-const snap = (name: string) => Promise.all([0, 1].map((i) => phones[i].page.screenshot({ path: `${out}/${name}-phone${i}.png` })));
 await snap('1-lobby');
-const touch = (p: Phone, type: string, points: [number, number][]) =>
-  p.cdp.send('Input.dispatchTouchEvent', { type: type as 'touchStart', touchPoints: points.map(([x, y], id) => ({ x, y, id })) });
-const drag = async (p: Phone, selector: string, path: [number, number][]) => {
-  const b = (await p.page.locator(selector).boundingBox())!;
-  const at = ([x, y]: [number, number]): [number, number] => [b.x + x * b.width, b.y + y * b.height];
-  await touch(p, 'touchStart', [at(path[0])]);
-  for (const point of path.slice(1)) await touch(p, 'touchMove', [at(point)]);
-  await touch(p, 'touchEnd', []);
-};
 
 // Trap Run
 await phones[0].page.click('text=Trap Run');
@@ -167,6 +103,4 @@ await phones[0].page.click('#quit');
 await phones[0].page.click('#quit');
 await Promise.all(phones.map((p) => p.page.waitForSelector('text=Trap Run')));
 
-await browser.close();
-console.log(problems.length ? problems.join('\n') : 'No problems found');
-process.exit(problems.length ? 1 : 0);
+await finish();
