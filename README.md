@@ -21,16 +21,16 @@ Open Party Game on the TV, and scan the QR code with each phone. The phones and 
 
 ## Put it online
 
-The phone page is on Cloudflare Pages, and Supabase Realtime introduces phones to the TV. Both are free for this use.
+The phone page is on Cloudflare, and Supabase Realtime introduces phones to the TV. Both are free for this use.
 
 1. In [Supabase](https://supabase.com/dashboard), create a project. Its Realtime settings must allow public access to channels.
-2. In [Cloudflare](https://dash.cloudflare.com), create a Pages project from this repository, with the build command `npm run build` and the output folder `dist`.
+2. In [Cloudflare](https://dash.cloudflare.com), create a Worker from this repository, with the build command `npm run build` and the deploy command `npx wrangler deploy`. `wrangler.jsonc` tells it to serve `dist`.
 3. Put the addresses in `.env.online` and push. These values end up in the public page, so never use Supabase's secret key here.
 
 ```
 VITE_SUPABASE_URL=https://<project>.supabase.co
 VITE_SUPABASE_KEY=<publishable key>
-VITE_PHONE_URL=https://<project>.pages.dev
+VITE_PHONE_URL=https://<project>.<account>.workers.dev
 ```
 
 Each push to `main` updates the phone page. The TV has its own copy of the game, so build a new app too. If you change the messages between them, raise `PROTOCOL` in `src/net/rooms.ts`, and a page or app that is too old says so.
