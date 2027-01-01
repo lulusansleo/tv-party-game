@@ -1,6 +1,6 @@
 import type { GameObjects, Scene } from 'phaser';
 import { SLOTS } from '../shared/protocol.ts';
-import { playerByKey } from './net.ts';
+import { room } from './net.ts';
 
 export const INK = 0x14121f;
 export const PANEL = 0x211e33;
@@ -19,7 +19,7 @@ export const number = (css: string) => parseInt(css.slice(1), 16);
 
 /** A player's color, shape and name. Someone who left keeps a neutral look. */
 export function look(key: string): { color: string; shape: string; name: string } {
-  const p = playerByKey(key);
+  const p = room.players.find((x) => x.key === key);
   return p ? { ...SLOTS[p.slot], name: p.name } : { color: '#8d89a8', shape: '●', name: 'Gone' };
 }
 

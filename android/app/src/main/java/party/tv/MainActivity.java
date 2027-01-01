@@ -1,34 +1,30 @@
 package party.tv;
 
 import android.app.Activity;
-import android.app.AlertDialog;
 import android.content.Intent;
-import android.content.SharedPreferences;
 import android.graphics.Color;
+import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
-import android.text.InputType;
-import android.view.View;
 import android.view.WindowManager;
-import android.webkit.WebResourceError;
 import android.webkit.WebResourceRequest;
+import android.webkit.WebResourceResponse;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
-import android.widget.EditText;
+import java.io.ByteArrayInputStream;
+import java.io.IOException;
+import java.util.Collections;
 
-/** Shows the game full screen. Asks for the server address when it can't reach one. */
+/** Shows the game full screen. The game's files are inside the app. */
 public class MainActivity extends Activity {
-    private static final String SERVER = "server";
+    /** Reserved by Google for pages inside apps. The page needs an https address for some browser features. */
+    private static final String HOST = "appassets.androidplatform.net";
 
     private WebView web;
-    private SharedPreferences settings;
-    private AlertDialog dialog;
 
     @Override
     protected void onCreate(Bundle state) {
         super.onCreate(state);
-        settings = getPreferences(MODE_PRIVATE);
-
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         if (Build.VERSION.SDK_INT >= 30) {
             // Asks the TV for its low-delay game mode.
@@ -41,8 +37,9 @@ public class MainActivity extends Activity {
         web.getSettings().setDomStorageEnabled(true);
         web.setWebViewClient(new WebViewClient() {
             @Override
-            public void onReceivedError(WebView view, WebResourceRequest request, WebResourceError error) {
-                if (request.isForMainFrame()) askForServer();
+            public WebResourceResponse shouldInterceptRequest(WebView view, WebResourceRequest request) {
+                Uri url = request.getUrl();
+                return HOST.equals(url.getHost()) ? file(url.getPath().substring(1)) : null;
             }
         });
         setContentView(web);
@@ -52,43 +49,27 @@ public class MainActivity extends Activity {
     @Override
     protected void onNewIntent(Intent intent) {
         super.onNewIntent(intent);
-        open(intent);
+        // Opening the app again from the TV's menu should not restart a game.
+        if (intent.hasExtra("server")) open(intent);
     }
 
-    /** "npm run tv" passes the address when it starts the app, so nobody has to type it. */
+    /** "npm run tv" passes this computer's address, to try changes without building a new app. */
     private void open(Intent intent) {
-        String passed = intent.getStringExtra(SERVER);
-        if (passed != null) settings.edit().putString(SERVER, passed).apply();
-        String server = settings.getString(SERVER, "");
-        if (server.isEmpty()) {
-            askForServer();
-            return;
-        }
-        if (dialog != null) dialog.dismiss();
-        web.loadUrl("http://" + server + "/tv");
+        String server = intent.getStringExtra("server");
+        web.loadUrl(server == null ? "https://" + HOST + "/tv.html" : "http://" + server + "/tv");
     }
 
-    private void askForServer() {
-        if (isFinishing() || (dialog != null && dialog.isShowing())) return;
-        web.setVisibility(View.INVISIBLE);
-        EditText input = new EditText(this);
-        input.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_URI);
-        input.setHint("192.168.1.20:3000");
-        input.setText(settings.getString(SERVER, ""));
-        dialog = new AlertDialog.Builder(this)
-                .setTitle(R.string.address_title)
-                .setMessage(R.string.address_help)
-                .setView(input)
-                .setPositiveButton(R.string.connect, (d, which) -> {
-                    String typed = input.getText().toString().trim().replaceFirst("^https?://", "").replaceFirst("/.*$", "");
-                    settings.edit().putString(SERVER, typed).apply();
-                    dialog = null;
-                    open(new Intent());
-                })
-                .setOnCancelListener(d -> finish())
-                .create();
-        dialog.setOnDismissListener(d -> web.setVisibility(View.VISIBLE));
-        dialog.show();
+    private WebResourceResponse file(String path) {
+        // The browser refuses to run scripts without the right type.
+        String type = path.endsWith(".html") ? "text/html"
+                : path.endsWith(".js") ? "text/javascript"
+                : path.endsWith(".css") ? "text/css"
+                : "application/octet-stream";
+        try {
+            return new WebResourceResponse(type, "utf-8", getAssets().open(path));
+        } catch (IOException e) {
+            return new WebResourceResponse("text/plain", "utf-8", 404, "Not found", Collections.emptyMap(), new ByteArrayInputStream(new byte[0]));
+        }
     }
 
     @Override

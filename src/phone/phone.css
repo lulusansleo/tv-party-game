@@ -19,8 +19,10 @@ input { font: inherit; font-size: 20px; width: min(100%, 420px); padding: 13px; 
 #bar { display: flex; align-items: center; gap: 12px; padding: 8px 14px; }
 #tag { color: var(--me); }
 #delay { margin-left: auto; color: #c3bfd8; font-weight: 400; font-variant-numeric: tabular-nums; }
+#delay::before { content: '○ '; }
+#delay.direct::before { content: '● '; color: #4cd97b; }
 #quit { padding: 8px 14px; font-size: 14px; background: #332f4c; color: #fff; }
-#hurry, #no-tv, #offline { padding: 6px; text-align: center; background: #ffd23f; color: var(--dark); }
+#hurry, #offline { padding: 6px; text-align: center; background: #ffd23f; color: var(--dark); }
 #offline { background: #b3261e; color: #fff; }
 
 #screen { flex: 1; min-height: 0; display: flex; }

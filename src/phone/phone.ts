@@ -1,6 +1,8 @@
-import { connect } from '../shared/connect.ts';
+import { guest } from '../net/guest.ts';
+import { makeRelay } from '../net/relay.ts';
+import { cleanCode, CODE_LENGTH, randomId } from '../net/rooms.ts';
 import { MAX_NAME_LENGTH, MAX_TITLE_LENGTH, SLOTS, WORLD_PER_SWIPE } from '../shared/protocol.ts';
-import type { Act, PhoneMessage, ServerToPhone, View } from '../shared/protocol.ts';
+import type { Act, TvToPhone, View } from '../shared/protocol.ts';
 import { makeAim } from './aim.ts';
 import { el } from './dom.ts';
 import { makeDrawing } from './draw.ts';
@@ -15,10 +17,7 @@ const store = {
   set: (k: string, v: string) => localStorage.setItem(k + suffix, v),
 };
 
-// crypto.randomUUID only exists on secure pages, and this page is plain http.
-const id =
-  store.get('id') ??
-  [...crypto.getRandomValues(new Uint8Array(12))].map((b) => b.toString(16).padStart(2, '0')).join('');
+const id = store.get('id') ?? randomId();
 store.set('id', id);
 
 /** A screen being shown. `stop` cleans up, `resend` repeats what the TV may have missed while offline. */
@@ -28,58 +27,85 @@ interface Screen {
   resend?: () => void;
 }
 
-let joined = false;
-let wantsIn = false;
-let slot: number | null = null;
-let name = store.get('name') ?? '';
-let shown = '';
-/** True while the phone shows its own message, before any screen from the TV. */
-let waitingForTv = false;
-let tvOn = false;
-let screen: Screen | null = null;
+const relay = makeRelay();
+/** How long to look for the TV before saying that something may be wrong. */
+const PATIENCE_MS = 7000;
 
-const link = connect<ServerToPhone, PhoneMessage>(
-  () => {
-    $('offline').hidden = true;
-    if (wantsIn) join();
-  },
-  (m) => {
-    if (m.t === 'joined') {
-      joined = true;
-      slot = m.slot;
-      name = m.name;
-      document.documentElement.style.setProperty('--me', SLOTS[slot].color);
-      $('tag').textContent = `${SLOTS[slot].shape} ${name}`;
-      if (shown) screen?.resend?.();
-    } else if (m.t === 'tv') {
-      tvOn = m.on;
-      const started = shown !== '' && !waitingForTv;
-      $('no-tv').hidden = m.on || !started;
-      if (!started && !m.on) {
-        show({ v: 'wait', title: 'Now open the game on the TV', text: `Open Party Game on the TV, or ${location.host}/tv in a browser` });
-        waitingForTv = true;
-      }
-    } else if (m.t === 'view') {
-      waitingForTv = false;
-      show(m.view);
-    } else if (m.t === 'pong') {
-      $('delay').textContent = `${Math.round(performance.now() - m.at)} ms`;
-    } else if (m.t === 'full') {
-      notice('The game is full. It takes 8 players.');
-    } else if (m.t === 'replaced') {
-      link.stop();
-      notice('You opened the controller in another tab.');
-    }
-  },
-  () => {
-    if (wantsIn || !joined) $('offline').hidden = false;
-  },
-);
-const act = (a: Act) => link.send({ t: 'act', act: a });
+let link: ReturnType<typeof guest> | null = null;
+let code = cleanCode(new URLSearchParams(location.search).get('room') ?? store.get('code') ?? '');
+let name = store.get('name') ?? '';
+let slot: number | null = null;
+let shown = '';
+let screen: Screen | null = null;
+let lookingSince = 0;
+
+const act = (a: Act) => link?.send({ t: 'act', act: a });
+const input = (buttons: number) => link?.send({ t: 'input', buttons });
 
 function join() {
-  link.send({ t: 'join', id, name, slot });
+  link?.stop();
+  shown = '';
+  looking();
+  link = guest(relay, code, {
+    onOpen: () => link!.send({ t: 'join', id, name }),
+    onMessage: receive,
+    onDown: () => ($('offline').hidden = false),
+  });
+  void keepAwake();
 }
+
+function receive(m: TvToPhone) {
+  if (m.t === 'joined') {
+    lookingSince = 0;
+    $('offline').hidden = true;
+    slot = m.slot;
+    name = m.name;
+    document.documentElement.style.setProperty('--me', SLOTS[slot].color);
+    $('tag').textContent = `${SLOTS[slot].shape} ${name}`;
+    screen?.resend?.();
+  } else if (m.t === 'view') {
+    show(m.view);
+  } else if (m.t === 'pong') {
+    $('delay').textContent = `${Math.round(performance.now() - m.at)} ms`;
+    // The dot says whether presses go straight to the TV or through the internet.
+    $('delay').title = link?.direct ? 'Direct' : 'Through the internet';
+    $('delay').classList.toggle('direct', link?.direct ?? false);
+  } else if (m.t === 'full') {
+    stopWith('The game is full. It takes 8 players.');
+  } else if (m.t === 'replaced') {
+    stopWith('You opened the controller in another tab.');
+  } else if (m.t === 'update') {
+    stopWith(m.who === 'tv' ? 'The app on the TV needs an update.' : 'This page is out of date. Reload it.');
+  }
+}
+
+function looking() {
+  lookingSince = Date.now();
+  render(page(el('h1', { text: 'Looking for the TV…' }), el('p', { text: `Code ${code}` })));
+}
+setInterval(() => {
+  if (!lookingSince || Date.now() - lookingSince < PATIENCE_MS) return;
+  lookingSince = 0;
+  render(
+    page(
+      el('h1', { text: `No game found with code ${code}` }),
+      el('p', { text: 'Is the game open on the TV, and is this the code it shows? Still looking.' }),
+      el('button', { class: 'quiet', text: 'Change the code', onclick: joinScreen }),
+    ),
+  );
+}, 500);
+
+/** Keeps the screen on while playing, where the browser can. */
+async function keepAwake() {
+  try {
+    await navigator.wakeLock?.request('screen');
+  } catch {
+    // Low battery mode can refuse. The game still works.
+  }
+}
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState === 'visible' && link) void keepAwake();
+});
 
 function show(view: View) {
   const { hurry, ...rest } = view;
@@ -89,7 +115,7 @@ function show(view: View) {
   if (next === shown) return;
   shown = next;
   $('bar').hidden = false;
-  $('quit').hidden = view.v === 'lobby' || view.v === 'results' || !tvOn;
+  $('quit').hidden = view.v === 'lobby' || view.v === 'results';
   resetQuit();
   render(makeScreen(view));
 }
@@ -122,7 +148,7 @@ function makeScreen(view: View): Screen {
         ),
       );
     case 'pad':
-      return makePad(view.keys === 'turn', (buttons) => link.send({ t: 'input', buttons }));
+      return makePad(view.keys === 'turn', input);
     case 'aim':
       return makeAim(SLOTS[slot!].color, act);
     case 'place':
@@ -217,27 +243,46 @@ function textInput(max: number, value = ''): HTMLInputElement {
   return input;
 }
 
-function notice(text: string) {
-  wantsIn = false;
-  $('offline').hidden = $('no-tv').hidden = $('bar').hidden = true;
+function stopWith(text: string) {
+  link?.stop();
+  link = null;
+  lookingSince = 0;
+  $('offline').hidden = $('hurry').hidden = $('bar').hidden = true;
   render({
     node: el('div', { class: 'page' }, el('h1', { text }), el('button', { text: 'Try again', onclick: () => location.reload() })),
   });
 }
 
 function joinScreen() {
-  const input = textInput(MAX_NAME_LENGTH, name);
-  input.setAttribute('aria-label', 'Your name');
-  input.placeholder = 'Your name';
+  link?.stop();
+  link = null;
+  lookingSince = 0;
+  $('offline').hidden = $('bar').hidden = true;
+  const codeInput = textInput(CODE_LENGTH, code);
+  codeInput.setAttribute('aria-label', 'Code on the TV');
+  codeInput.placeholder = 'Code on the TV';
+  codeInput.autocapitalize = 'characters';
+  codeInput.id = 'code';
+  const nameInput = textInput(MAX_NAME_LENGTH, name);
+  nameInput.setAttribute('aria-label', 'Your name');
+  nameInput.placeholder = 'Your name';
+  nameInput.id = 'name';
+  const problem = el('p');
   const submit = el('button', { text: 'Join' });
   submit.type = 'submit';
-  const form = el('form', { class: 'page top' }, el('h1', { text: 'Join the game' }), input, submit);
+  const form = el('form', { class: 'page top' }, el('h1', { text: 'Join the game' }), codeInput, nameInput, problem, submit);
   form.onsubmit = (e) => {
     e.preventDefault();
-    input.blur();
-    name = input.value;
+    code = cleanCode(codeInput.value);
+    if (code.length < CODE_LENGTH) {
+      problem.textContent = `The code on the TV has ${CODE_LENGTH} letters.`;
+      return;
+    }
+    codeInput.blur();
+    nameInput.blur();
+    name = nameInput.value;
     store.set('name', name);
-    wantsIn = true;
+    store.set('code', code);
     join();
   };
   render({ node: form });
@@ -261,5 +306,4 @@ $('quit').onclick = () => {
 };
 
 for (const type of ['contextmenu', 'gesturestart']) document.addEventListener(type, (e) => e.preventDefault());
-setInterval(() => link.send({ t: 'ping', at: performance.now() }), 1000);
 joinScreen();

@@ -1,7 +1,4 @@
-/**
- * Messages between phones, the server and the TV.
- * The TV runs the games and decides what each phone shows. The server only relays.
- */
+/** Messages between phones and the TV. The TV runs the games and decides what each phone shows. */
 
 export const MAX_PLAYERS = 8;
 export const MAX_NAME_LENGTH = 12;
@@ -19,7 +16,7 @@ export const JUMP = 4;
 const ALL_BUTTONS = LEFT | RIGHT | JUMP;
 
 export interface PlayerInfo {
-  /** Stays the same when a phone reconnects or the server restarts. */
+  /** Stays the same when a phone reconnects. */
   key: string;
   /** Picks the color and shape. */
   slot: number;
@@ -70,31 +67,20 @@ export type Act =
   | { a: 'vote'; id: number };
 
 export type PhoneMessage =
-  | { t: 'join'; id: string; name: string; slot: number | null }
+  | { t: 'join'; id: string; name: string }
   | { t: 'input'; buttons: number }
   | { t: 'act'; act: Act }
   | { t: 'ping'; at: number };
 
-export type TvMessage =
-  | { t: 'tv' }
-  | { t: 'view'; key: string; view: View }
-  | { t: 'pong'; key: string; at: number };
-
-export type ServerToPhone =
+export type TvToPhone =
+  | { t: 'welcome' }
+  /** The phone page and the TV app are from different versions. */
+  | { t: 'update'; who: 'tv' | 'phone' }
   | { t: 'joined'; slot: number; name: string }
   | { t: 'full' }
   | { t: 'replaced' }
-  /** Whether the game is open on a TV. Without one, nobody can play. */
-  | { t: 'tv'; on: boolean }
   | { t: 'view'; view: View }
   | { t: 'pong'; at: number };
-
-export type ServerToTv =
-  | { t: 'state'; players: PlayerInfo[]; url: string }
-  | { t: 'replaced' }
-  | { t: 'input'; key: string; buttons: number }
-  | { t: 'act'; key: string; act: Act }
-  | { t: 'ping'; key: string; at: number };
 
 /** One color per slot. `shape` tells players apart without relying on color. */
 export const SLOTS = [
@@ -119,7 +105,7 @@ export function parsePhoneMessage(m: unknown): PhoneMessage | null {
     case 'join': {
       if (typeof m.id !== 'string' || !/^[\w-]{8,64}$/.test(m.id)) return null;
       const name = typeof m.name === 'string' ? cleanText(m.name, MAX_NAME_LENGTH) : '';
-      return { t: 'join', id: m.id, name, slot: isIndex(m.slot, MAX_PLAYERS) ? m.slot : null };
+      return { t: 'join', id: m.id, name };
     }
     case 'input':
       return Number.isInteger(m.buttons) ? { t: 'input', buttons: (m.buttons as number) & ALL_BUTTONS } : null;

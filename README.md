@@ -15,37 +15,58 @@ Three quick games (2 or more players) give a point for every player you outlast:
 
 **Tournament** (3 or more players) plays all five in a shorter form. Each game gives 5, 3, 2 and 1 points to the first four places.
 
-## Run it
+## Play
 
-Needs Node 22.18 or newer.
+Open Party Game on the TV, and scan the QR code with each phone. The phones and the TV need the internet, but no computer has to be on. Keep the phones on the same Wi-Fi as the TV: presses then go straight to it, and the dot on the phone is green. Otherwise they go through Supabase, which is slower.
+
+## Put it online
+
+The phone page is on Cloudflare Pages, and Supabase Realtime introduces phones to the TV. Both are free for this use.
+
+1. In [Supabase](https://supabase.com/dashboard), create a project. Its Realtime settings must allow public access to channels.
+2. In [Cloudflare](https://dash.cloudflare.com), create a Pages project from this repository, with the build command `npm run build` and the output folder `dist`.
+3. Put the addresses in `.env.online` and push. These values end up in the public page, so never use Supabase's secret key here.
 
 ```
-npm install
-npm start
+VITE_SUPABASE_URL=https://<project>.supabase.co
+VITE_SUPABASE_KEY=<publishable key>
+VITE_PHONE_URL=https://<project>.pages.dev
 ```
 
-The server prints two addresses. Open the TV one in any browser to try it, and the phone one on a phone on the same Wi-Fi. Arrow keys and space also work on the phone page.
+Each push to `main` updates the phone page. The TV has its own copy of the game, so build a new app too. If you change the messages between them, raise `PROTOCOL` in `src/net/rooms.ts`, and a page or app that is too old says so.
 
-If phones can't connect, open the port in Fedora's firewall until the next restart: `sudo firewall-cmd --add-port=3000/tcp`. If the address shown is wrong, start with `HOST_IP=192.168.x.x npm start`.
+A free Supabase project pauses after about a week without use. If phones can't find the TV, open the project in Supabase and resume it.
 
 ## Build the TV app
 
-If you were given a ready-made `tv-app.apk`, put it in this folder and skip this. If you later switch to your own build, remove the old app from the TV first, because the two are signed differently.
-
-Needs `adb`, a JDK (17 or newer) and the Android SDK (platform 36), with `ANDROID_HOME` set.
+Needs a JDK (17 or newer) and the Android SDK (platform 36), with `ANDROID_HOME` set. Put `signing.keystore` in `android/` first. Without it the app still builds, but the TV won't install it over the existing one.
 
 ```
-cd android && ./gradlew assembleDebug
+npm install
+npm run apk
 ```
+
+If you were given a ready-made `tv-app.apk`, put it in this folder instead.
 
 ## Put it on the TV
 
 1. On the TV, open Settings, then About, and press Build number seven times.
 2. In Developer options, turn on USB debugging (or Network debugging, if shown).
 3. Find the TV's address in its network settings.
-4. With the server running, run `npm run tv -- <TV address>` and accept the prompt on the TV.
+4. Run `npm run tv -- <TV address>` (needs `adb`) and accept the prompt on the TV.
 
-The app remembers the server address and asks for it when it can't connect.
+## Play from a computer
+
+This needs no internet and is the quickest way to try changes. It needs Node 22.18 or newer.
+
+```
+npm install
+npm start
+```
+
+The server prints two addresses. Open the TV one in any browser, or run `npm run tv -- <TV address> --local` to open it in the TV app. Arrow keys and space also work on the phone page.
+
+If phones can't connect, open the port in Fedora's firewall until the next restart: `sudo firewall-cmd --add-port=3000/tcp`. If the address shown is wrong, start with `HOST_IP=192.168.x.x npm start`.
 
 ## How it fits together
 
@@ -53,8 +74,9 @@ The app remembers the server address and asks for it when it can't connect.
 - `src/tv/` draws the games. The TV runs all game logic and decides what each phone shows.
 - `src/phone/` is the controller page, with one screen for each kind of `View` in `src/shared/protocol.ts`.
 - `src/shared/physics.ts` holds the platformer movement. Tune `FEEL` if the jump feels wrong.
-- `server/` serves the pages and relays messages between the phones and the TV.
-- `android/` is a full-screen web view that opens the game.
+- `src/net/` connects phones to the TV. They meet through a relay, then switch to a direct connection if they can.
+- `server/` serves the pages and is the relay when you play from a computer. Online, Supabase is the relay.
+- `android/` is the TV app, a full-screen web view with the game inside.
 
 To add a game, write its rules in `src/games/`, draw them in a `GameScene` in `src/tv/`, then list it in `src/tv/menu.ts` and `src/tv/main.ts`, and add its id in `src/shared/protocol.ts`.
 
@@ -62,4 +84,4 @@ To add a game, write its rules in `src/games/`, draw them in a `GameScene` in `s
 
 `npm run check` and `npm test`. To play alone, open the phone page in several tabs with a different number in each: `/?player=1`, `/?player=2` and so on.
 
-With the server running, `node scripts/simulate.ts` plays Trap Run and Bad Art with simulated phones, and `node scripts/simulate-tournament.ts` plays a tournament with all five games. Both save screenshots in `dist/shots`. They need Google Chrome, or a Chromium path in `CHROME`.
+With the server running, `node scripts/simulate.ts` plays Trap Run and Bad Art with simulated phones, and `node scripts/simulate-tournament.ts` plays a tournament with all five games. Both save screenshots in `dist/shots`. Set `RELAY_ONLY=1` to play without direct connections. They need Google Chrome, or a Chromium path in `CHROME`.

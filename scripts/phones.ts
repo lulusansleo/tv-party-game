@@ -14,15 +14,19 @@ export const browser = await chromium.launch({
 });
 const problems: string[] = [];
 export const check = (ok: boolean, problem: string) => ok || problems.push(problem);
-const watch = (page: Page, who: string) => {
+/** Tests the slower route, for networks where phones can't reach the TV directly. */
+const relayOnly = !!process.env.RELAY_ONLY;
+const watch = async (page: Page, who: string) => {
+  if (relayOnly) await page.addInitScript('delete window.RTCPeerConnection');
   page.setDefaultTimeout(8000);
   page.on('pageerror', (e) => problems.push(`${who}: ${e.message}`));
   page.on('console', (m) => m.type() === 'error' && problems.push(`${who}: ${m.text()}`));
 };
 
 export const tv = await browser.newPage({ viewport: { width: 1280, height: 720 } });
-watch(tv, 'tv');
+await watch(tv, 'tv');
 await tv.goto(`${base}/tv?debug`);
+export const code = (await tv.evaluate(() => localStorage.getItem('code')))!;
 export const shot = (name: string) => tv.screenshot({ path: `${out}/${name}.png` });
 /** Reads the rules of the game being played. */
 export const rules = <T>(read: (r: any) => T): Promise<T> =>
@@ -37,12 +41,17 @@ for (let i = 0; i < count; i++) {
   const viewport = portrait ? { width: 390, height: 664 } : { width: 750, height: 342 };
   const context = await browser.newContext({ viewport, hasTouch: true, isMobile: true });
   const page = await context.newPage();
-  watch(page, `phone ${i + 1}`);
-  await page.goto(base);
-  await page.fill('input', ['Luan', 'Ana', 'Bo', 'Chloé', 'Dev', 'Emi', 'Farid', 'Maximilian12'][i]);
+  await watch(page, `phone ${i + 1}`);
+  await page.goto(`${base}/?room=${code}`);
+  await page.fill('#name', ['Luan', 'Ana', 'Bo', 'Chloé', 'Dev', 'Emi', 'Farid', 'Maximilian12'][i]);
   await page.click('text=Join >> nth=-1');
   await page.waitForSelector('text=Trap Run');
   phones.push({ page, cdp: await context.newCDPSession(page), portrait });
+}
+await tv.waitForTimeout(4000);
+for (const [i, { page }] of phones.entries()) {
+  const direct = await page.locator('#delay.direct').count();
+  check(!!direct !== relayOnly, `phone ${i + 1} is ${direct ? '' : 'not '}directly connected`);
 }
 export const snap = (name: string) => Promise.all([0, 1].map((i) => phones[i].page.screenshot({ path: `${out}/${name}-phone${i}.png` })));
 export const touch = (p: Phone, type: string, points: [number, number][]) =>

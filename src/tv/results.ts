@@ -5,7 +5,7 @@ import type { GameId, View } from '../shared/protocol.ts';
 import { look, MUTED, number, PANEL, text } from './look.ts';
 import { gameById } from './menu.ts';
 import type { Session } from './menu.ts';
-import { listen, room, showOnPhone } from './net.ts';
+import { room } from './net.ts';
 
 /** Between tournament games, the next one starts by itself after this long. */
 const NEXT_SECONDS = 20;
@@ -54,7 +54,7 @@ export class ResultsScene extends Scene {
       this.views.set(key, this.viewWith(!place ? 'Game over' : place === 1 ? 'You won!' : `You came ${ordinal(place)}`, final ? '' : standing));
     }
 
-    listen({
+    room.listen({
       act: (_key, act) => {
         if (act.a === 'quit') this.scene.start('lobby');
         if (act.a === 'again') this.goOn();
@@ -63,7 +63,7 @@ export class ResultsScene extends Scene {
   }
 
   update(_time: number, delta: number) {
-    for (const p of room.players) showOnPhone(p.key, this.views.get(p.key) ?? this.viewWith('Game over', ''));
+    for (const p of room.players) room.show(p.key, this.views.get(p.key) ?? this.viewWith('Game over', ''));
     if (!this.next) {
       this.footer.setText('Play again or pick another game on any phone');
       return;

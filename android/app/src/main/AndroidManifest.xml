@@ -1,10 +1,12 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
     <uses-permission android:name="android.permission.INTERNET" />
+    <!-- Lets the web view find a direct path to the phones. -->
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <uses-feature android:name="android.software.leanback" android:required="false" />
     <uses-feature android:name="android.hardware.touchscreen" android:required="false" />
 
-    <!-- The game server on the home network is plain http. -->
+    <!-- Plain http is only for "npm run tv", which opens the game from a computer at home. -->
     <application
         android:label="@string/app_name"
         android:icon="@drawable/icon"

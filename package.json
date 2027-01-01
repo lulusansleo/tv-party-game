@@ -7,13 +7,15 @@
     "node": ">=22.18"
   },
   "scripts": {
-    "build": "vite build",
+    "build": "vite build --mode online",
+    "apk": "npm run build && cd android && ./gradlew assembleRelease",
     "start": "vite build && node server/main.ts",
     "check": "tsc --noEmit",
     "test": "node --test test/*.test.ts",
     "tv": "node scripts/tv.ts"
   },
   "dependencies": {
+    "@supabase/realtime-js": "^2.121.0",
     "phaser": "^4.3.0",
     "qrcode": "^1.5.4",
     "ws": "^8.23.4"

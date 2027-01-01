@@ -1,66 +1,17 @@
-import { connect } from '../shared/connect.ts';
-import type { Act, PlayerInfo, ServerToTv, TvMessage, View } from '../shared/protocol.ts';
+import { host } from '../net/host.ts';
+import { makeRelay } from '../net/relay.ts';
+import { Room } from '../net/room.ts';
+import { cleanCode, CODE_LENGTH, newCode } from '../net/rooms.ts';
 
-/** What the TV knows about the room. Scenes read it every frame. */
-export const room = {
-  players: [] as PlayerInfo[],
-  url: '',
-  online: false,
-  replaced: false,
-};
+/** The same code every evening, so friends can keep the page open. */
+const saved = cleanCode(localStorage.getItem('code') ?? '');
+export const code = saved.length === CODE_LENGTH ? saved : newCode();
+localStorage.setItem('code', code);
 
-interface Listener {
-  act(key: string, act: Act): void;
-  input?(key: string, buttons: number): void;
-}
-let listener: Listener | null = null;
+export const room = new Room();
+export const status = host(makeRelay(), code, room);
 
-/** Sends what players do to one scene. The next scene to call this takes over. */
-export function listen(l: Listener): void {
-  listener = l;
-}
-
-const sent = new Map<string, string>();
-
-/** Sets what a phone shows. Cheap to call every frame: only changes are sent. */
-export function showOnPhone(key: string, view: View): void {
-  if (!room.online) return;
-  const json = JSON.stringify(view);
-  if (sent.get(key) === json) return;
-  sent.set(key, json);
-  link.send({ t: 'view', key, view });
-}
-
-export function playerByKey(key: string): PlayerInfo | undefined {
-  return room.players.find((p) => p.key === key);
-}
-
-const link = connect<ServerToTv, TvMessage>(
-  () => {
-    room.online = true;
-    // The server may have restarted and forgotten every screen.
-    sent.clear();
-    link.send({ t: 'tv' });
-  },
-  (m) => {
-    if (m.t === 'state') {
-      room.players = m.players;
-      room.url = m.url;
-      for (const key of sent.keys()) if (!playerByKey(key)) sent.delete(key);
-      for (const p of m.players) if (!p.connected) listener?.input?.(p.key, 0);
-    } else if (m.t === 'input') {
-      listener?.input?.(m.key, m.buttons);
-    } else if (m.t === 'act') {
-      listener?.act(m.key, m.act);
-    } else if (m.t === 'ping') {
-      link.send({ t: 'pong', key: m.key, at: m.at });
-    } else if (m.t === 'replaced') {
-      room.replaced = true;
-      link.stop();
-    }
-  },
-  () => {
-    room.online = false;
-    for (const p of room.players) listener?.input?.(p.key, 0);
-  },
-);
+/** Where phones go. The online build knows its address, and the home server tells it. */
+const site: string = import.meta.env.VITE_PHONE_URL || (await (await fetch('/address')).text());
+export const joinUrl = `${site.replace(/\/$/, '')}/?room=${code}`;
+export const siteName = site.replace(/^https?:\/\/|\/$/g, '');
