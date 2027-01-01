@@ -9,6 +9,7 @@ const base = process.env.GAME_URL ?? 'http://localhost:3000';
 mkdirSync(out, { recursive: true });
 
 export const browser = await chromium.launch({
+  proxy: process.env.HTTPS_PROXY ? { server: process.env.HTTPS_PROXY, bypass: 'localhost' } : undefined,
   executablePath: process.env.CHROME ?? '/usr/bin/google-chrome',
   args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'],
 });
