@@ -19,6 +19,8 @@ If phones can't connect, open the port in Fedora's firewall until the next resta
 
 ## Build the TV app
 
+If you were given a ready-made `tv-app.apk`, put it in this folder and skip this. If you later switch to your own build, remove the old app from the TV first, because the two are signed differently.
+
 Needs `adb`, a JDK (17 or newer) and the Android SDK (platform 36), with `ANDROID_HOME` set.
 
 ```
