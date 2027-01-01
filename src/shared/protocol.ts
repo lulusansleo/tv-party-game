@@ -78,6 +78,8 @@ export type ServerToPhone =
   | { t: 'joined'; slot: number; name: string }
   | { t: 'full' }
   | { t: 'replaced' }
+  /** Whether the game is open on a TV. Without one, nobody can play. */
+  | { t: 'tv'; on: boolean }
   | { t: 'view'; view: View }
   | { t: 'pong'; at: number };
 

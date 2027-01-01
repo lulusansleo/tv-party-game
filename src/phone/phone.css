@@ -20,7 +20,7 @@ input { font: inherit; font-size: 20px; width: min(100%, 420px); padding: 13px; 
 #tag { color: var(--me); }
 #delay { margin-left: auto; color: #c3bfd8; font-weight: 400; font-variant-numeric: tabular-nums; }
 #quit { padding: 8px 14px; font-size: 14px; background: #332f4c; color: #fff; }
-#hurry, #offline { padding: 6px; text-align: center; background: #ffd23f; color: var(--dark); }
+#hurry, #no-tv, #offline { padding: 6px; text-align: center; background: #ffd23f; color: var(--dark); }
 #offline { background: #b3261e; color: #fff; }
 
 #screen { flex: 1; min-height: 0; display: flex; }

@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import { createServer } from 'node:http';
 import { networkInterfaces } from 'node:os';
@@ -22,6 +23,13 @@ const TYPES: Record<string, string> = {
 };
 const PAGES: Record<string, string> = { '/': 'index.html', '/tv': 'tv.html' };
 
+// Changes with every build, because the pages name their scripts by content.
+const version = createHash('sha256')
+  .update(await readFile(join(DIST, 'index.html')))
+  .update(await readFile(join(DIST, 'tv.html')))
+  .digest('hex')
+  .slice(0, 12);
+
 const http = createServer(async (req, res) => {
   const path = (req.url ?? '/').split('?')[0];
   if (path === '/qr.svg') {
@@ -39,7 +47,8 @@ const http = createServer(async (req, res) => {
     return;
   }
   try {
-    const body = await readFile(file);
+    let body: Buffer | string = await readFile(file);
+    if (extname(file) === '.html') body = body.toString().replace('<head>', `<head><meta name="version" content="${version}" />`);
     res.writeHead(200, {
       'content-type': TYPES[extname(file)] ?? 'application/octet-stream',
       'cache-control': extname(file) === '.html' ? 'no-store' : 'max-age=31536000, immutable',
@@ -54,7 +63,13 @@ const room = new Room(url);
 const sockets = new WebSocketServer({ server: http, path: '/ws', maxPayload: 32_768 });
 const alive = new WeakSet<WebSocket>();
 
-sockets.on('connection', (ws) => {
+sockets.on('connection', (ws, req) => {
+  // A page left open during an update would speak an old language, so it loads itself again.
+  if (new URL(req.url ?? '/', url).searchParams.get('v') !== version) {
+    ws.send('{"t":"reload"}');
+    ws.close();
+    return;
+  }
   alive.add(ws);
   ws.on('message', (data) => room.receive(ws, data.toString()));
   ws.on('pong', () => alive.add(ws));

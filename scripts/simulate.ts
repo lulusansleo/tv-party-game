@@ -23,9 +23,19 @@ const watch = (page: Page, who: string) => {
   page.on('console', (m) => m.type() === 'error' && problems.push(`${who}: ${m.text()}`));
 };
 
+// Before the TV is open, a phone says what to do, and moves on by itself afterwards.
+const early = await (await browser.newContext({ viewport: { width: 390, height: 664 } })).newPage();
+watch(early, 'early phone');
+await early.goto(base);
+await early.click('text=Join >> nth=-1');
+await early.waitForSelector('text=Now open the game on the TV');
+await early.screenshot({ path: `${out}/0-no-tv.png` });
+
 const tv = await browser.newPage({ viewport: { width: 1280, height: 720 } });
 watch(tv, 'tv');
 await tv.goto(`${base}/tv?debug`);
+await early.waitForSelector('text=Trap Run');
+await early.close();
 const shot = (name: string) => tv.screenshot({ path: `${out}/${name}.png` });
 /** Reads the rules of the game being played. */
 const rules = <T>(read: (r: any) => T): Promise<T> =>
@@ -131,7 +141,7 @@ await until((r) => r.phase === 'write');
 check((await rules((r) => r.drawings.map((d: any) => d.strokes.length))).every((n: number) => n === 4), 'strokes were lost');
 await tv.waitForTimeout(300);
 await shot('7-write');
-const artist = (await rules((r) => r.players.findIndex((p: any) => p.key === r.current.artist))) as number;
+const artist = (await rules((r) => r.players.filter((p: any) => p.connected).findIndex((p: any) => p.key === r.current.artist))) as number;
 const guessers = phones.filter((_, i) => i !== artist);
 await guessers[0].page.screenshot({ path: `${out}/7-write-phone.png` });
 await Promise.all(

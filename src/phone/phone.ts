@@ -32,6 +32,9 @@ let wantsIn = false;
 let slot: number | null = null;
 let name = store.get('name') ?? '';
 let shown = '';
+/** True while the phone shows its own message, before any screen from the TV. */
+let waitingForTv = false;
+let tvOn = false;
 let screen: Screen | null = null;
 
 const link = connect<ServerToPhone, PhoneMessage>(
@@ -47,8 +50,16 @@ const link = connect<ServerToPhone, PhoneMessage>(
       document.documentElement.style.setProperty('--me', SLOTS[slot].color);
       $('tag').textContent = `${SLOTS[slot].shape} ${name}`;
       if (shown) screen?.resend?.();
-      else show({ v: 'wait', title: 'You are in!', text: 'Look for your color on the TV' });
+    } else if (m.t === 'tv') {
+      tvOn = m.on;
+      const started = shown !== '' && !waitingForTv;
+      $('no-tv').hidden = m.on || !started;
+      if (!started && !m.on) {
+        show({ v: 'wait', title: 'Now open the game on the TV', text: `Open Party Game on the TV, or ${location.host}/tv in a browser` });
+        waitingForTv = true;
+      }
     } else if (m.t === 'view') {
+      waitingForTv = false;
       show(m.view);
     } else if (m.t === 'pong') {
       $('delay').textContent = `${Math.round(performance.now() - m.at)} ms`;
@@ -77,7 +88,7 @@ function show(view: View) {
   if (next === shown) return;
   shown = next;
   $('bar').hidden = false;
-  $('quit').hidden = view.v === 'lobby' || view.v === 'results';
+  $('quit').hidden = view.v === 'lobby' || view.v === 'results' || !tvOn;
   resetQuit();
   render(makeScreen(view));
 }
@@ -204,7 +215,7 @@ function textInput(max: number, value = ''): HTMLInputElement {
 
 function notice(text: string) {
   wantsIn = false;
-  $('offline').hidden = $('bar').hidden = true;
+  $('offline').hidden = $('no-tv').hidden = $('bar').hidden = true;
   render({
     node: el('div', { class: 'page' }, el('h1', { text }), el('button', { text: 'Try again', onclick: () => location.reload() })),
   });

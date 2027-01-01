@@ -49,6 +49,7 @@ export class Room {
   disconnect(conn: Connection): void {
     if (conn === this.tv) {
       this.tv = null;
+      this.tellPhonesAboutTv();
       return;
     }
     const player = this.players.find((p) => p.conn === conn);
@@ -72,7 +73,12 @@ export class Room {
       this.tv.close();
     }
     this.tv = conn;
+    this.tellPhonesAboutTv();
     this.sendState();
+  }
+
+  private tellPhonesAboutTv(): void {
+    for (const p of this.players) this.toPhone(p.conn, { t: 'tv', on: this.tv !== null });
   }
 
   private fromTv(m: TvMessage): void {
@@ -118,6 +124,7 @@ export class Room {
       this.players.push(player);
     }
     this.toPhone(conn, { t: 'joined', slot: player.slot, name: player.name });
+    this.toPhone(conn, { t: 'tv', on: this.tv !== null });
     if (player.view) this.toPhone(conn, { t: 'view', view: player.view });
     this.sendState();
   }

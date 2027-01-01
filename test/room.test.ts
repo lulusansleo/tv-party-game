@@ -87,6 +87,17 @@ test('messages travel between the phone and the TV, and a screen comes back afte
   assert.deepEqual(join(1).last('view').view, { v: 'pad' });
 });
 
+test('phones know whether a TV is there', () => {
+  const room = new Room('http://tv/');
+  const [phone, tv] = [new Fake(), new Fake()];
+  room.receive(phone, JSON.stringify({ t: 'join', id: 'phone-id-0', name: '' }));
+  assert.equal(phone.last('tv').on, false);
+  room.receive(tv, '{"t":"tv"}');
+  assert.equal(phone.last('tv').on, true);
+  room.disconnect(tv);
+  assert.equal(phone.last('tv').on, false);
+});
+
 test('broken messages are ignored', () => {
   const { room, tv, join } = setup();
   const phone = join(0);
