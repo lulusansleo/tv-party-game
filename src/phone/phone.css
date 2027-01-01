@@ -1,0 +1,35 @@
+:root { --me: #8d89a8; color-scheme: dark; }
+* { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+html, body { height: 100%; margin: 0; overflow: hidden; overscroll-behavior: none; }
+body {
+  position: fixed; inset: 0; background: #14121f; color: #fff;
+  font: 600 18px/1.4 system-ui, sans-serif;
+  -webkit-user-select: none; user-select: none; -webkit-touch-callout: none;
+  padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+}
+#join, main { display: none; height: 100%; }
+[data-view='join'] #join, [data-view='lobby'] #lobby, [data-view='notice'] #notice {
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; padding: 20px; text-align: center;
+}
+[data-view='pad'] #pad { display: flex; flex-direction: column; }
+h1 { margin: 0; font-size: 28px; }
+p { margin: 0; color: #c3bfd8; font-weight: 400; }
+/* iOS zooms the page when an input's text is smaller than 16px. */
+input { font: inherit; font-size: 22px; width: min(100%, 320px); padding: 14px; border-radius: 14px; border: 2px solid #56517a; background: #211e33; color: #fff; text-align: center; -webkit-user-select: text; user-select: text; }
+button { font: inherit; padding: 14px 26px; border: 0; border-radius: 14px; background: #fff; color: #14121f; touch-action: manipulation; }
+#badge { width: 96px; height: 96px; border-radius: 28px; background: var(--me); color: #14121f; display: grid; place-items: center; font-size: 52px; }
+@media (max-height: 420px) { #badge { width: 60px; height: 60px; font-size: 32px; } }
+
+#pad { touch-action: none; }
+#pad header { display: flex; align-items: center; gap: 12px; padding: 8px 14px; }
+#tag { color: var(--me); }
+#delay { color: #c3bfd8; font-weight: 400; margin-left: auto; font-variant-numeric: tabular-nums; }
+#leave { padding: 8px 14px; font-size: 14px; background: #332f4c; color: #fff; }
+#buttons { flex: 1; display: flex; gap: 10px; padding: 4px 14px 14px; min-height: 0; }
+.key { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; border-radius: 24px; border: 3px solid var(--me); pointer-events: none; }
+.key.wide { flex: 2.1; }
+.key span { font-size: 44px; line-height: 1.2; }
+.key.down { background: var(--me); color: #14121f; }
+
+#offline { display: none; position: fixed; inset: auto 0 0; padding: 10px; text-align: center; background: #b3261e; }
+.offline #offline { display: block; }

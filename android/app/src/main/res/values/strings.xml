@@ -1,0 +1,6 @@
+<resources>
+    <string name="app_name">Party Game</string>
+    <string name="address_title">Game server address</string>
+    <string name="address_help">Start the server on the computer, then type the address it shows.</string>
+    <string name="connect">Connect</string>
+</resources>
