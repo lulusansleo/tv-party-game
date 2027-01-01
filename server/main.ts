@@ -51,7 +51,7 @@ const http = createServer(async (req, res) => {
 });
 
 const room = new Room(url);
-const sockets = new WebSocketServer({ server: http, path: '/ws', maxPayload: 4096 });
+const sockets = new WebSocketServer({ server: http, path: '/ws', maxPayload: 32_768 });
 const alive = new WeakSet<WebSocket>();
 
 sockets.on('connection', (ws) => {

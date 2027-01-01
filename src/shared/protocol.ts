@@ -1,44 +1,92 @@
-/** Messages between phones, the server and the TV. The TV runs the game; the server only relays. */
+/**
+ * Messages between phones, the server and the TV.
+ * The TV runs the games and decides what each phone shows. The server only relays.
+ */
 
 export const MAX_PLAYERS = 8;
 export const MAX_NAME_LENGTH = 12;
+export const MAX_TITLE_LENGTH = 40;
+/** Drawings use a square of this many units, whatever the phone's screen size. */
+export const PAPER = 1000;
+/** How far a part moves on the TV when a finger crosses the whole phone. */
+export const WORLD_PER_SWIPE = 1000;
+export const MAX_STROKES = 300;
+export const MAX_STROKE_NUMBERS = 1200;
 
 export const LEFT = 1;
 export const RIGHT = 2;
 export const JUMP = 4;
 const ALL_BUTTONS = LEFT | RIGHT | JUMP;
 
-export type Phase = 'lobby' | 'play';
-
 export interface PlayerInfo {
+  /** Stays the same when a phone reconnects or the server restarts. */
+  key: string;
+  /** Picks the color and shape. */
   slot: number;
   name: string;
   connected: boolean;
 }
 
+export type GameId = 'trap-run' | 'bad-art';
+
+/** What a phone shows. `hurry` adds a warning without resetting what the player was doing. */
+export type View = (
+  | { v: 'lobby'; players: number; games: { id: GameId; name: string; about: string; needs: number }[] }
+  | { v: 'pad' }
+  | { v: 'place'; round: number; parts: { name: string; about: string }[]; picked: number }
+  | { v: 'draw'; round: number; prompt: string }
+  | { v: 'write'; id: number; question: string; note?: string }
+  | { v: 'vote'; id: number; question: string; options: { id: number; text: string }[] }
+  | { v: 'wait'; title: string; text?: string }
+  | { v: 'results'; title: string }
+) & { hurry?: boolean };
+
+export interface Stroke {
+  /** 0 is black ink, 1 is the player's own color. */
+  ink: number;
+  /** x, y, x, y… in paper units. */
+  points: number[];
+}
+
+/** What a player does on a phone screen. */
+export type Act =
+  | { a: 'game'; id: GameId }
+  | { a: 'again' }
+  | { a: 'quit' }
+  | { a: 'pick'; i: number }
+  | { a: 'move'; dx: number; dy: number }
+  | { a: 'place' }
+  | ({ a: 'stroke'; i: number } & Stroke)
+  /** Keeps only the first n strokes: undo and clear. */
+  | { a: 'strokes'; n: number }
+  | { a: 'drawn' }
+  | { a: 'text'; text: string; done: boolean }
+  | { a: 'vote'; id: number };
+
 export type PhoneMessage =
-  | { t: 'join'; id: string; name: string }
+  | { t: 'join'; id: string; name: string; slot: number | null }
   | { t: 'input'; buttons: number }
-  | { t: 'phase'; phase: Phase }
-  | { t: 'ping'; at: number; delay: number | null };
+  | { t: 'act'; act: Act }
+  | { t: 'ping'; at: number };
 
 export type TvMessage =
   | { t: 'tv' }
-  | { t: 'phase'; phase: Phase }
-  | { t: 'pong'; slot: number; at: number };
+  | { t: 'view'; key: string; view: View }
+  | { t: 'pong'; key: string; at: number };
 
 export type ServerToPhone =
-  | { t: 'joined'; slot: number; name: string; phase: Phase }
+  | { t: 'joined'; slot: number; name: string }
   | { t: 'full' }
   | { t: 'replaced' }
-  | { t: 'phase'; phase: Phase }
+  | { t: 'view'; view: View }
   | { t: 'pong'; at: number };
 
 export type ServerToTv =
-  | { t: 'state'; players: PlayerInfo[]; phase: Phase; url: string }
+  | { t: 'state'; players: PlayerInfo[]; url: string }
   | { t: 'replaced' }
-  | { t: 'input'; slot: number; buttons: number }
-  | { t: 'ping'; slot: number; at: number; delay: number | null };
+  | { t: 'input'; key: string; buttons: number }
+  | { t: 'act'; key: string; act: Act }
+  | { t: 'ping'; key: string; at: number };
 
 /** One color per slot. `shape` tells players apart without relying on color. */
 export const SLOTS = [
@@ -52,38 +100,66 @@ export const SLOTS = [
   { color: '#ff8fd0', shape: '☾' },
 ] as const;
 
-/** Parses a message from a phone or TV, returning null for anything malformed. */
-export function parseClientMessage(raw: string): PhoneMessage | TvMessage | null {
-  let m: Record<string, unknown>;
-  try {
-    m = JSON.parse(raw);
-  } catch {
-    return null;
-  }
-  if (typeof m !== 'object' || m === null) return null;
-  const at = Number.isFinite(m.at) ? (m.at as number) : null;
+type Loose = Record<string, unknown>;
+const isObject = (x: unknown): x is Loose => typeof x === 'object' && x !== null;
+const isIndex = (x: unknown, below: number): x is number => Number.isInteger(x) && (x as number) >= 0 && (x as number) < below;
+
+/** Parses a message from a phone, returning null for anything malformed. */
+export function parsePhoneMessage(m: unknown): PhoneMessage | null {
+  if (!isObject(m)) return null;
   switch (m.t) {
     case 'join': {
       if (typeof m.id !== 'string' || !/^[\w-]{8,64}$/.test(m.id)) return null;
-      const name = typeof m.name === 'string' ? cleanName(m.name) : '';
-      return { t: 'join', id: m.id, name };
+      const name = typeof m.name === 'string' ? cleanText(m.name, MAX_NAME_LENGTH) : '';
+      return { t: 'join', id: m.id, name, slot: isIndex(m.slot, MAX_PLAYERS) ? m.slot : null };
     }
     case 'input':
-      if (!Number.isInteger(m.buttons)) return null;
-      return { t: 'input', buttons: (m.buttons as number) & ALL_BUTTONS };
-    case 'phase':
-      return m.phase === 'lobby' || m.phase === 'play' ? { t: 'phase', phase: m.phase } : null;
+      return Number.isInteger(m.buttons) ? { t: 'input', buttons: (m.buttons as number) & ALL_BUTTONS } : null;
+    case 'act': {
+      const act = parseAct(m.act);
+      return act && { t: 'act', act };
+    }
     case 'ping':
-      return at === null ? null : { t: 'ping', at, delay: Number.isFinite(m.delay) ? (m.delay as number) : null };
-    case 'pong':
-      return at === null || !Number.isInteger(m.slot) ? null : { t: 'pong', slot: m.slot as number, at };
-    case 'tv':
-      return { t: 'tv' };
+      return Number.isFinite(m.at) ? { t: 'ping', at: m.at as number } : null;
     default:
       return null;
   }
 }
 
-export function cleanName(name: string): string {
-  return [...name.replace(/\s+/g, ' ').trim()].slice(0, MAX_NAME_LENGTH).join('');
+function parseAct(m: unknown): Act | null {
+  if (!isObject(m)) return null;
+  switch (m.a) {
+    case 'again':
+    case 'quit':
+    case 'place':
+    case 'drawn':
+      return { a: m.a };
+    case 'game':
+      return m.id === 'trap-run' || m.id === 'bad-art' ? { a: 'game', id: m.id } : null;
+    case 'pick':
+      return isIndex(m.i, 10) ? { a: 'pick', i: m.i } : null;
+    case 'move':
+      return Number.isFinite(m.dx) && Number.isFinite(m.dy) ? { a: 'move', dx: m.dx as number, dy: m.dy as number } : null;
+    case 'stroke': {
+      const points = m.points;
+      if (!isIndex(m.i, MAX_STROKES) || !isIndex(m.ink, 2) || !Array.isArray(points)) return null;
+      if (points.length < 2 || points.length % 2 || points.length > MAX_STROKE_NUMBERS) return null;
+      if (!points.every((p) => isIndex(p, PAPER + 1))) return null;
+      return { a: 'stroke', i: m.i, ink: m.ink, points };
+    }
+    case 'strokes':
+      return isIndex(m.n, MAX_STROKES + 1) ? { a: 'strokes', n: m.n } : null;
+    case 'text':
+      return typeof m.text === 'string'
+        ? { a: 'text', text: cleanText(m.text, MAX_TITLE_LENGTH), done: m.done === true }
+        : null;
+    case 'vote':
+      return isIndex(m.id, 100) ? { a: 'vote', id: m.id } : null;
+    default:
+      return null;
+  }
+}
+
+export function cleanText(text: string, max: number): string {
+  return [...text.replace(/\s+/g, ' ').trim()].slice(0, max).join('').trim();
 }

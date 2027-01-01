@@ -18,9 +18,9 @@ function setup() {
   const room = new Room('http://tv/', () => clock.now);
   const tv = new Fake();
   room.receive(tv, '{"t":"tv"}');
-  const join = (n: number, name = '') => {
+  const join = (n: number, name = '', slot: number | null = null) => {
     const phone = new Fake();
-    room.receive(phone, JSON.stringify({ t: 'join', id: `phone-id-${n}`, name }));
+    room.receive(phone, JSON.stringify({ t: 'join', id: `phone-id-${n}`, name, slot }));
     return phone;
   };
   return { clock, room, tv, join };
@@ -41,7 +41,7 @@ test('a phone that comes back gets its slot and name again', () => {
   room.disconnect(phone);
   assert.equal(tv.last('state').players[1].connected, false);
   const back = join(1);
-  assert.deepEqual(back.last('joined'), { t: 'joined', slot: 1, name: 'Bo', phase: 'lobby' });
+  assert.deepEqual(back.last('joined'), { t: 'joined', slot: 1, name: 'Bo' });
 });
 
 test('the old connection closing late does not drop the new one', () => {
@@ -64,25 +64,39 @@ test('empty slots are freed after a while, or sooner when the room is full', () 
   assert.equal(tv.last('state').players.length, 7);
 });
 
-test('input and delay checks travel between the phone and the TV', () => {
+test('a phone gets its color back after the server restarts', () => {
+  const { join } = setup();
+  assert.equal(join(0, '', 5).last('joined').slot, 5);
+  assert.equal(join(1, '', 5).last('joined').slot, 0);
+});
+
+test('messages travel between the phone and the TV, and a screen comes back after reconnecting', () => {
   const { room, tv, join } = setup();
   join(0);
   const phone = join(1);
+  const { key } = tv.last('state').players[1];
   room.receive(phone, '{"t":"input","buttons":5}');
-  assert.deepEqual(tv.last('input'), { t: 'input', slot: 1, buttons: 5 });
-  room.receive(phone, '{"t":"ping","at":42,"delay":9}');
-  assert.deepEqual(tv.last('ping'), { t: 'ping', slot: 1, at: 42, delay: 9 });
-  room.receive(tv, '{"t":"pong","slot":1,"at":42}');
+  assert.deepEqual(tv.last('input'), { t: 'input', key, buttons: 5 });
+  room.receive(phone, '{"t":"ping","at":42}');
+  assert.deepEqual(tv.last('ping'), { t: 'ping', key, at: 42 });
+  room.receive(tv, JSON.stringify({ t: 'pong', key, at: 42 }));
   assert.deepEqual(phone.last('pong'), { t: 'pong', at: 42 });
+  room.receive(tv, JSON.stringify({ t: 'view', key, view: { v: 'pad' } }));
+  assert.deepEqual(phone.last('view').view, { v: 'pad' });
+  room.disconnect(phone);
+  assert.deepEqual(join(1).last('view').view, { v: 'pad' });
 });
 
 test('broken messages are ignored', () => {
   const { room, tv, join } = setup();
   const phone = join(0);
   const before = tv.got.length;
-  for (const raw of ['', 'null', '[]', '{"t":"input","buttons":"x"}', '{"t":"join","id":"<b>"}', '{"t":"phase","phase":"x"}']) {
-    room.receive(phone, raw);
-  }
+  const acts = [
+    null, { a: 'x' }, { a: 'game', id: 'x' }, { a: 'move', dx: 'a', dy: 1 }, { a: 'vote', id: -1 }, { a: 'text', text: 5 },
+    { a: 'stroke', i: 0, ink: 0, points: [1] }, { a: 'stroke', i: 0, ink: 0, points: [1, 5000] },
+  ].map((act) => JSON.stringify({ t: 'act', act }));
+  for (const raw of ['', 'null', '[]', '5', '{"t":"input","buttons":"x"}', '{"t":"join","id":"<b>"}', ...acts]) room.receive(phone, raw);
+  for (const raw of ['null', '{"t":"view","key":"nobody"}']) room.receive(tv, raw);
   assert.equal(tv.got.length, before);
 });
 

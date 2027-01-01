@@ -1,44 +1,57 @@
 import { connect } from '../shared/connect.ts';
-import { JUMP, LEFT, RIGHT, SLOTS } from '../shared/protocol.ts';
-import type { Phase, PhoneMessage, ServerToPhone } from '../shared/protocol.ts';
-import { buttonsAt } from './touch.ts';
+import { MAX_NAME_LENGTH, MAX_TITLE_LENGTH, SLOTS, WORLD_PER_SWIPE } from '../shared/protocol.ts';
+import type { Act, PhoneMessage, ServerToPhone, View } from '../shared/protocol.ts';
+import { el } from './dom.ts';
+import { makeDrawing } from './draw.ts';
+import { makePad } from './pad.ts';
 
-const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
-const nameInput = $<HTMLInputElement>('name');
-const pad = $('buttons');
-const keys = [...pad.querySelectorAll<HTMLElement>('.key')];
-const KEY_BITS: Record<string, number> = { left: LEFT, right: RIGHT, jump: JUMP };
+const $ = (id: string) => document.getElementById(id)!;
+
+// "?player=2" gives a second player in the same browser, for testing alone.
+const suffix = new URLSearchParams(location.search).get('player') ?? '';
+const store = {
+  get: (k: string) => localStorage.getItem(k + suffix),
+  set: (k: string, v: string) => localStorage.setItem(k + suffix, v),
+};
 
 // crypto.randomUUID only exists on secure pages, and this page is plain http.
 const id =
-  localStorage.getItem('id') ??
+  store.get('id') ??
   [...crypto.getRandomValues(new Uint8Array(12))].map((b) => b.toString(16).padStart(2, '0')).join('');
-localStorage.setItem('id', id);
-nameInput.value = localStorage.getItem('name') ?? '';
+store.set('id', id);
 
+/** A screen being shown. `stop` cleans up, `resend` repeats what the TV may have missed while offline. */
+interface Screen {
+  node: HTMLElement;
+  stop?: () => void;
+  resend?: () => void;
+}
+
+let joined = false;
 let wantsIn = false;
-let buttons = 0;
-let delay: number | null = null;
+let slot: number | null = null;
+let name = store.get('name') ?? '';
+let shown = '';
+let screen: Screen | null = null;
 
 const link = connect<ServerToPhone, PhoneMessage>(
   () => {
-    document.body.classList.remove('offline');
+    $('offline').hidden = true;
     if (wantsIn) join();
   },
   (m) => {
     if (m.t === 'joined') {
-      const slot = SLOTS[m.slot];
-      document.documentElement.style.setProperty('--me', slot.color);
-      $('badge').textContent = slot.shape;
-      $('who').textContent = m.name;
-      $('tag').textContent = `${slot.shape} ${m.name}`;
-      show(m.phase);
-      link.send({ t: 'input', buttons });
-    } else if (m.t === 'phase') {
-      show(m.phase);
+      joined = true;
+      slot = m.slot;
+      name = m.name;
+      document.documentElement.style.setProperty('--me', SLOTS[slot].color);
+      $('tag').textContent = `${SLOTS[slot].shape} ${name}`;
+      if (shown) screen?.resend?.();
+      else show({ v: 'wait', title: 'You are in!', text: 'Look for your color on the TV' });
+    } else if (m.t === 'view') {
+      show(m.view);
     } else if (m.t === 'pong') {
-      delay = Math.round(performance.now() - m.at);
-      $('delay').textContent = `${delay} ms`;
+      $('delay').textContent = `${Math.round(performance.now() - m.at)} ms`;
     } else if (m.t === 'full') {
       notice('The game is full. It takes 8 players.');
     } else if (m.t === 'replaced') {
@@ -47,64 +60,191 @@ const link = connect<ServerToPhone, PhoneMessage>(
     }
   },
   () => {
-    if (document.body.dataset.view !== 'notice') document.body.classList.add('offline');
+    if (wantsIn || !joined) $('offline').hidden = false;
   },
 );
+const act = (a: Act) => link.send({ t: 'act', act: a });
 
 function join() {
-  link.send({ t: 'join', id, name: nameInput.value });
+  link.send({ t: 'join', id, name, slot });
 }
 
-function show(phase: Phase) {
-  document.body.dataset.view = phase === 'play' ? 'pad' : 'lobby';
-  press(0);
+function show(view: View) {
+  const { hurry, ...rest } = view;
+  $('hurry').hidden = !hurry;
+  const next = JSON.stringify(rest);
+  // The same screen again, such as after reconnecting, must not wipe a half-finished drawing.
+  if (next === shown) return;
+  shown = next;
+  $('bar').hidden = false;
+  $('quit').hidden = view.v === 'lobby' || view.v === 'results';
+  resetQuit();
+  render(makeScreen(view));
+}
+
+function render(next: Screen) {
+  screen?.stop?.();
+  screen = next;
+  $('screen').replaceChildren(next.node);
+}
+
+function makeScreen(view: View): Screen {
+  switch (view.v) {
+    case 'lobby':
+      return page(
+        badge(),
+        el('p', { text: view.players === 1 ? 'Waiting for more players' : 'Pick a game' }),
+        el(
+          'div',
+          { class: 'choices' },
+          ...view.games.map((g) => {
+            const missing = g.needs - view.players;
+            const about = missing > 0 ? `Needs ${missing} more player${missing > 1 ? 's' : ''}` : g.about;
+            return el(
+              'button',
+              { disabled: missing > 0, onclick: () => act({ a: 'game', id: g.id }) },
+              el('span', { text: g.name }),
+              el('small', { text: about }),
+            );
+          }),
+        ),
+      );
+    case 'pad':
+      return makePad((buttons) => link.send({ t: 'input', buttons }));
+    case 'place':
+      return placeScreen(view);
+    case 'draw':
+      return makeDrawing(view.prompt, SLOTS[slot!].color, act);
+    case 'write':
+      return writeScreen(view);
+    case 'vote':
+      return page(
+        el('h1', { text: view.question }),
+        el(
+          'div',
+          { class: 'choices' },
+          ...view.options.map((o) => el('button', { text: o.text, onclick: () => act({ a: 'vote', id: o.id }) })),
+        ),
+      );
+    case 'results':
+      return page(
+        badge(),
+        el('h1', { text: view.title }),
+        el('button', { text: 'Play again', onclick: () => act({ a: 'again' }) }),
+        el('button', { class: 'quiet', text: 'Pick another game', onclick: () => act({ a: 'quit' }) }),
+      );
+    case 'wait':
+      return page(badge(), el('h1', { text: view.title }), el('p', { text: view.text ?? '' }));
+  }
+}
+
+function page(...children: Node[]): Screen {
+  return { node: el('div', { class: 'page' }, ...children) };
+}
+
+function badge(): HTMLElement {
+  return el('div', { class: 'badge', text: SLOTS[slot!].shape });
+}
+
+function placeScreen(view: Extract<View, { v: 'place' }>): Screen {
+  const parts = view.parts.map((p, i) =>
+    el(
+      'button',
+      { pressed: i === view.picked, onclick: () => act({ a: 'pick', i }) },
+      document.createTextNode(p.name),
+      el('small', { text: p.about }),
+    ),
+  );
+  const track = el('div', { class: 'track', text: 'Drag here to move it on the TV' });
+  let last: { x: number; y: number } | null = null;
+  let waiting = { dx: 0, dy: 0 };
+  let frame = 0;
+  track.onpointerdown = (e) => {
+    track.setPointerCapture(e.pointerId);
+    last = { x: e.clientX, y: e.clientY };
+  };
+  track.onpointermove = (e) => {
+    if (!last || !track.hasPointerCapture(e.pointerId)) return;
+    const scale = WORLD_PER_SWIPE / track.clientWidth;
+    waiting.dx += (e.clientX - last.x) * scale;
+    waiting.dy += (e.clientY - last.y) * scale;
+    last = { x: e.clientX, y: e.clientY };
+    frame ||= requestAnimationFrame(() => {
+      frame = 0;
+      act({ a: 'move', ...waiting });
+      waiting = { dx: 0, dy: 0 };
+    });
+  };
+  track.onpointerup = track.onpointercancel = () => (last = null);
+  const place = el('button', { text: 'Put it here', onclick: () => act({ a: 'place' }) });
+  return { node: el('div', { class: 'fill place' }, el('div', { class: 'parts' }, ...parts), track, place) };
+}
+
+function writeScreen(view: Extract<View, { v: 'write' }>): Screen {
+  const input = textInput(MAX_TITLE_LENGTH);
+  const send = (done: boolean) => act({ a: 'text', text: input.value, done });
+  // Drafts are sent too, so an unfinished title still counts when time runs out.
+  input.oninput = () => send(false);
+  const form = el('form', { class: 'page top' }, el('h1', { text: view.question }), el('p', { text: view.note ?? '' }), input);
+  const submit = el('button', { text: 'Send' });
+  submit.type = 'submit';
+  form.append(submit);
+  form.onsubmit = (e) => {
+    e.preventDefault();
+    if (input.value.trim()) send(true);
+  };
+  return { node: form, resend: () => send(false) };
+}
+
+function textInput(max: number, value = ''): HTMLInputElement {
+  const input = el('input');
+  Object.assign(input, { maxLength: max, value, autocomplete: 'off', spellcheck: false, enterKeyHint: 'go' });
+  return input;
 }
 
 function notice(text: string) {
   wantsIn = false;
-  $('notice-text').textContent = text;
-  document.body.dataset.view = 'notice';
-}
-
-function press(next: number) {
-  if (next === buttons) return;
-  buttons = next;
-  link.send({ t: 'input', buttons });
-  for (const key of keys) key.classList.toggle('down', (buttons & KEY_BITS[key.dataset.key!]) !== 0);
-}
-
-$('join').addEventListener('submit', (e) => {
-  e.preventDefault();
-  nameInput.blur();
-  localStorage.setItem('name', nameInput.value);
-  wantsIn = true;
-  join();
-});
-$('start').addEventListener('click', () => link.send({ t: 'phase', phase: 'play' }));
-$('leave').addEventListener('click', () => link.send({ t: 'phase', phase: 'lobby' }));
-$('retry').addEventListener('click', () => location.reload());
-
-// Every touch event lists all fingers, so a missed "finger up" can't leave a button stuck.
-const onTouch = (e: TouchEvent) => {
-  e.preventDefault();
-  press(buttonsAt([...e.targetTouches], pad.getBoundingClientRect()));
-};
-for (const type of ['touchstart', 'touchmove', 'touchend', 'touchcancel'] as const) {
-  pad.addEventListener(type, onTouch, { passive: false });
-}
-addEventListener('blur', () => press(0));
-document.addEventListener('visibilitychange', () => press(0));
-for (const type of ['contextmenu', 'gesturestart']) document.addEventListener(type, (e) => e.preventDefault());
-
-// Arrow keys and space, for trying the game from a laptop.
-const KEYBOARD: Record<string, number> = { ArrowLeft: LEFT, ArrowRight: RIGHT, ArrowUp: JUMP, Space: JUMP };
-for (const type of ['keydown', 'keyup'] as const) {
-  addEventListener(type, (e) => {
-    const bit = KEYBOARD[e.code];
-    if (!bit || document.body.dataset.view !== 'pad') return;
-    e.preventDefault();
-    press(type === 'keydown' ? buttons | bit : buttons & ~bit);
+  $('offline').hidden = $('bar').hidden = true;
+  render({
+    node: el('div', { class: 'page' }, el('h1', { text }), el('button', { text: 'Try again', onclick: () => location.reload() })),
   });
 }
 
-setInterval(() => link.send({ t: 'ping', at: performance.now(), delay }), 1000);
+function joinScreen() {
+  const input = textInput(MAX_NAME_LENGTH, name);
+  input.setAttribute('aria-label', 'Your name');
+  input.placeholder = 'Your name';
+  const submit = el('button', { text: 'Join' });
+  submit.type = 'submit';
+  const form = el('form', { class: 'page top' }, el('h1', { text: 'Join the game' }), input, submit);
+  form.onsubmit = (e) => {
+    e.preventDefault();
+    input.blur();
+    name = input.value;
+    store.set('name', name);
+    wantsIn = true;
+    join();
+  };
+  render({ node: form });
+}
+
+// Ending the game affects everyone, so it takes two taps.
+let quitTimer: number | undefined;
+function resetQuit() {
+  clearTimeout(quitTimer);
+  quitTimer = undefined;
+  $('quit').textContent = 'End game';
+}
+$('quit').onclick = () => {
+  if (quitTimer !== undefined) {
+    act({ a: 'quit' });
+    resetQuit();
+    return;
+  }
+  $('quit').textContent = 'End for everyone?';
+  quitTimer = window.setTimeout(resetQuit, 2500);
+};
+
+for (const type of ['contextmenu', 'gesturestart']) document.addEventListener(type, (e) => e.preventDefault());
+setInterval(() => link.send({ t: 'ping', at: performance.now() }), 1000);
+joinScreen();

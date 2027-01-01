@@ -2,7 +2,10 @@
 
 Minigames on an Android TV for 3 to 8 players. Phones are the controllers: scan the QR code and play in the browser.
 
-This is step 1, a lobby and a test room that answer one question: do left, right and jump feel right on the real TV?
+## Games
+
+- **Trap Run** (2 or more players): everyone adds one part to the course, then races to the flag. Finishing is worth 3 points, being first or alone 1 more, and each player your traps catch 1 more. If everyone finishes, or nobody does, no one scores. First to 12 points wins, or the leader after 8 rounds.
+- **Bad Art** (3 or more players): everyone draws a strange title. For each drawing, the others invent fake titles, then vote for the real one. You get a point for finding it, for each player you fool, and for each player who understands your drawing.
 
 ## Run it
 
@@ -38,12 +41,17 @@ The app remembers the server address and asks for it when it can't connect.
 
 ## How it fits together
 
+- `src/games/` holds the rules of each game, with no drawing code. Bad Art's titles are in `prompts.ts`, so add your own there.
+- `src/tv/` draws the games. The TV runs all game logic and decides what each phone shows.
+- `src/phone/` is the controller page, with one screen for each kind of `View` in `src/shared/protocol.ts`.
+- `src/shared/physics.ts` holds the platformer movement. Tune `FEEL` if the jump feels wrong.
 - `server/` serves the pages and relays messages between the phones and the TV.
-- `src/tv/` is the game. The TV runs all game logic.
-- `src/phone/` is the controller page.
-- `src/shared/physics.ts` holds the movement. Tune `FEEL` if the jump feels wrong.
 - `android/` is a full-screen web view that opens the game.
+
+To add a game, write its rules in `src/games/`, draw them in a `GameScene` in `src/tv/`, then list it in `src/tv/menu.ts` and `src/tv/main.ts`, and add its id in `src/shared/protocol.ts`.
 
 ## Check changes
 
-`npm run check` and `npm test`. With the server running, `node scripts/simulate.ts` plays with 8 simulated phones and saves screenshots in `dist/shots`. It needs Google Chrome or a Chromium path in `CHROME`.
+`npm run check` and `npm test`. To play alone, open the phone page in several tabs with a different number in each: `/?player=1`, `/?player=2` and so on.
+
+With the server running, `node scripts/simulate.ts` plays both games with simulated phones and saves screenshots in `dist/shots`. It needs Google Chrome, or a Chromium path in `CHROME`.

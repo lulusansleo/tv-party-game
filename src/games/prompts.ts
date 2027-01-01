@@ -1,0 +1,23 @@
+/** Things to draw in Bad Art. Add your own, up to 40 characters each. */
+export const PROMPTS = [
+  'a duck with a job interview', 'the world\'s worst haircut', 'a shark at the dentist', 'grandma wins a street fight',
+  'a pizza that regrets everything', 'a cat running for president', 'haunted toilet', 'a snail in a hurry',
+  'the moon needs a nap', 'a very polite burglar', 'dinosaur on a diet', 'a goat teaching yoga',
+  'a ghost afraid of people', 'the last slice', 'a horse driving a taxi', 'an awkward high five',
+  'a wizard stuck in traffic', 'spaghetti tornado', 'a pigeon with a secret', 'a robot\'s first kiss',
+  'too many elbows', 'a vampire at the beach', 'a banana in witness protection', 'angry cloud',
+  'an octopus wearing trousers', 'a pirate who hates water', 'the floor is cheese', 'a bear opening a savings account',
+  'a mermaid\'s bad hair day', 'an elevator full of geese', 'a cow abducting aliens', 'monday morning as a monster',
+  'a knight with tiny legs', 'the loudest sneeze', 'a worm with big dreams', 'a penguin in the desert',
+  'a dog walking its human', 'a baguette sword fight', 'the king of socks', 'a potato at the gym',
+  'a spider who can\'t knit', 'two bees getting married', 'an ostrich playing hide and seek', 'a broken robot butler',
+  'a giraffe in a small car', 'a zombie vegetarian', 'the tooth fairy on strike', 'a whale in a bathtub',
+  'a snowman on holiday', 'a frog who became a prince by mistake', 'a chicken crossing the galaxy', 'an egg with trust issues',
+  'a llama drama', 'the world\'s smallest giant', 'a mouse robbing a bank', 'a clown\'s day off',
+  'a fish riding a bicycle', 'a cactus that wants a hug', 'a ninja who trips', 'a very long dog',
+  'a sloth winning a race', 'an unlucky genie', 'a caveman finds wifi', 'a unicorn with a parking ticket',
+  'a dragon blowing out candles', 'a hamster that runs the city', 'a date with a lamp post', 'a volcano with hiccups',
+  'an owl who sleeps at night', 'a scary cupcake', 'a turtle with a jetpack', 'an evil rubber duck',
+  'a crab doing karate', 'santa stuck in the chimney', 'a mosquito at a blood bank', 'a tree that hates birds',
+  'a superhero with a cold', 'a camel on a diet', 'a kangaroo with no pocket', 'a burger eating a human',
+];

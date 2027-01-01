@@ -7,32 +7,13 @@
     <title>Controller</title>
     <link rel="stylesheet" href="/src/phone/phone.css" />
   </head>
-  <body data-view="join">
-    <form id="join">
-      <h1>Join the game</h1>
-      <label for="name">Your name</label>
-      <input id="name" maxlength="12" autocomplete="off" autocapitalize="words" spellcheck="false" enterkeyhint="go" />
-      <button type="submit">Join</button>
-    </form>
-
-    <main id="lobby">
-      <div id="badge" aria-hidden="true"></div>
-      <h1 id="who"></h1>
-      <p>Look for your color on the TV.</p>
-      <button id="start" type="button">Start the test room</button>
-    </main>
-
-    <main id="pad">
-      <header><span id="tag"></span><span id="delay"></span><button id="leave" type="button">Back to lobby</button></header>
-      <div id="buttons">
-        <div class="key" data-key="left"><span>◀</span>Left</div>
-        <div class="key" data-key="right"><span>▶</span>Right</div>
-        <div class="key wide" data-key="jump"><span>▲</span>Jump</div>
-      </div>
-    </main>
-
-    <main id="notice"><h1 id="notice-text"></h1><button id="retry" type="button">Try again</button></main>
-    <div id="offline" role="status">Reconnecting…</div>
+  <body>
+    <header id="bar" hidden>
+      <span id="tag"></span><span id="delay"></span><button id="quit" type="button">End game</button>
+    </header>
+    <main id="screen"></main>
+    <div id="hurry" role="status" hidden>10 seconds left!</div>
+    <div id="offline" role="status" hidden>Reconnecting…</div>
     <script type="module" src="/src/phone/phone.ts"></script>
   </body>
 </html>
