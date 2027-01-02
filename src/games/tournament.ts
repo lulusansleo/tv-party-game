@@ -11,7 +11,7 @@ export function ranking(scores: Iterable<[string, number]>): { key: string; scor
   return sorted.map(([key, score]) => ({ key, score, place: 1 + sorted.filter(([, s]) => s > score).length }));
 }
 
-/** Every game once, in a random order that ends with a big one. */
+/** Five different games, in a random order that ends with a big one. */
 export class Tournament {
   readonly order: GameId[];
   readonly totals = new Map<string, number>();
@@ -19,14 +19,20 @@ export class Tournament {
   latest = new Map<string, number>();
   played = 0;
 
-  constructor(random: Random = Math.random) {
-    const [first, last] = shuffle<GameId>(['trap-run', 'bad-art'], random);
-    const quick = shuffle<GameId>(['trails', 'sumo', 'color-panic'], random);
+  constructor(players: number, random: Random = Math.random) {
+    const big: GameId[] = players >= 4 ? ['trap-run', 'bad-art', 'fake-artist'] : ['trap-run', 'bad-art'];
+    const [first, last] = shuffle(big, random);
+    const quick = shuffle<GameId>(['trails', 'sumo', 'color-panic', 'hot-bomb', 'greedy-vault'], random);
     this.order = [quick[0], first, quick[1], quick[2], last];
   }
 
   get next(): GameId | undefined {
     return this.order[this.played];
+  }
+
+  /** Goes on without a game that there are no longer enough players for. */
+  skip(): void {
+    this.order.splice(this.played, 1);
   }
 
   record(scores: Iterable<[string, number]>): void {

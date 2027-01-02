@@ -9,6 +9,8 @@ export const PAPER = 1000;
 export const WORLD_PER_SWIPE = 1000;
 export const MAX_STROKES = 300;
 export const MAX_STROKE_NUMBERS = 1200;
+/** Shorter for shared drawings, because the whole drawing is sent to each phone. */
+export const MAX_LINE_NUMBERS = 400;
 
 export const LEFT = 1;
 export const RIGHT = 2;
@@ -24,7 +26,7 @@ export interface PlayerInfo {
   connected: boolean;
 }
 
-export const GAME_IDS = ['trap-run', 'bad-art', 'trails', 'sumo', 'color-panic'] as const;
+export const GAME_IDS = ['trap-run', 'bad-art', 'trails', 'sumo', 'color-panic', 'fake-artist', 'hot-bomb', 'greedy-vault'] as const;
 export type GameId = (typeof GAME_IDS)[number];
 export type MenuId = GameId | 'tournament';
 
@@ -35,9 +37,11 @@ export type View = (
   | { v: 'pad'; keys: 'jump' | 'turn' }
   | { v: 'aim' }
   | { v: 'place'; round: number; parts: { name: string; about: string }[]; picked: number }
-  | { v: 'draw'; round: number; prompt: string }
+  /** With `under`, the player adds just one line to what others have drawn. */
+  | { v: 'draw'; round: number; prompt: string; under?: { slot: number; points: number[] }[] }
   | { v: 'write'; id: number; question: string; note?: string }
-  | { v: 'vote'; id: number; question: string; options: { id: number; text: string }[] }
+  /** With `picked` (-1 for none yet), players can change their mind. */
+  | { v: 'vote'; id: number; question: string; options: { id: number; text: string }[]; picked?: number }
   | { v: 'wait'; title: string; text?: string }
   | { v: 'results'; title: string; text: string; again: string; quit: string }
 ) & { hurry?: boolean };

@@ -34,7 +34,6 @@ export class TopBar {
   }
 
   update(players: { key: string; label: string; dim?: boolean }[], timeLeft: number | null): void {
-    let x = 24;
     this.chips.forEach((chip, i) => {
       const p = players[i];
       chip.setVisible(!!p);
@@ -43,9 +42,16 @@ export class TopBar {
       const value = `${shape} ${p.label}`;
       if (chip.text !== value) chip.setText(value);
       if (chip.style.color !== color) chip.setColor(color);
-      chip.setX(x).setAlpha(p.dim ? 0.4 : 1);
-      x += chip.width + 22;
+      chip.setAlpha(p.dim ? 0.4 : 1);
     });
+    // Eight long names don't fit at full size.
+    const shown = this.chips.slice(0, players.length);
+    const scale = Math.min(1, 1170 / shown.reduce((sum, chip) => sum + chip.width + 22, 0));
+    let x = 24;
+    for (const chip of shown) {
+      chip.setScale(scale).setX(x);
+      x += (chip.width + 22) * scale;
+    }
     const time = timeLeft === null ? '' : String(Math.ceil(timeLeft));
     if (this.clock.text !== time) this.clock.setText(time).setColor(timeLeft !== null && timeLeft <= 10 ? '#ffd23f' : '#ffffff');
   }

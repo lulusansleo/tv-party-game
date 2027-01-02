@@ -33,14 +33,14 @@ export class LobbyScene extends Scene {
       text(this, x + 20, y + 41, slot.shape, 36, slot.color).setOrigin(0, 0.5);
       return text(this, x + 76, y + 41, '', 28).setOrigin(0, 0.5);
     });
-    text(this, 560, 568, `${GAMES.map((g) => g.name).join('  ·  ')}\nOr play them all in a tournament, with 3 or more players.`, 22, MUTED, false).setLineSpacing(8);
+    text(this, 560, 568, `${GAMES.map((g) => g.name).join(', ')}.\nOr play a tournament of five games, with 3 or more players.`, 22, MUTED, false).setLineSpacing(8).setWordWrapWidth(660);
 
     room.listen({
       act: (_key, act) => {
         if (act.a !== 'game') return;
         const entry = [TOURNAMENT, ...GAMES].find((g) => g.id === act.id)!;
         if (this.here() < entry.needs) return;
-        const tournament = entry.id === 'tournament' ? new Tournament() : null;
+        const tournament = entry.id === 'tournament' ? new Tournament(this.here()) : null;
         this.scene.start(tournament?.next ?? entry.id, { tournament } satisfies Session);
       },
     });

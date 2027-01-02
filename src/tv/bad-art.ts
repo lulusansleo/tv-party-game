@@ -1,10 +1,8 @@
 import type { GameObjects } from 'phaser';
 import type { BadArt, Drawing } from '../games/bad-art.ts';
-import { PAPER } from '../shared/protocol.ts';
 import { GameScene } from './game-scene.ts';
 import { INK, look, MUTED, number, PANEL, text, TopBar } from './look.ts';
-
-const PAPER_SIZE = 540;
+import { paint } from './paper.ts';
 
 export class BadArtScene extends GameScene<BadArt> {
   private bar!: TopBar;
@@ -58,19 +56,7 @@ export class BadArtScene extends GameScene<BadArt> {
   private showDrawing(d: Drawing) {
     const { color, shape, name } = look(d.artist);
     const art = this.add.graphics({ x: 60, y: 84 });
-    art.fillStyle(0xfdfbf4).fillRoundedRect(0, 0, PAPER_SIZE, PAPER_SIZE, 14);
-    const scale = PAPER_SIZE / PAPER;
-    const width = 14 * scale;
-    for (const s of d.strokes) {
-      const ink = s.ink ? number(color) : INK;
-      art.lineStyle(width, ink).fillStyle(ink);
-      for (let i = 0; i < s.points.length; i += 2) {
-        const x = s.points[i] * scale;
-        const y = s.points[i + 1] * scale;
-        art.fillCircle(x, y, width / 2);
-        if (i) art.lineBetween(s.points[i - 2] * scale, s.points[i - 1] * scale, x, y);
-      }
-    }
+    paint(art, d.strokes.map((s) => ({ color: s.ink ? number(color) : INK, points: s.points })));
     this.stage.add(art);
     this.say(60, 640, `By ${shape} ${name}`, 26, color);
   }

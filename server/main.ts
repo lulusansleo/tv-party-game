@@ -50,7 +50,7 @@ const http = createServer(async (req, res) => {
 });
 
 const hub = new Hub();
-new WebSocketServer({ server: http, path: '/ws', maxPayload: 65_536 }).on('connection', (ws) => {
+new WebSocketServer({ server: http, path: '/ws', maxPayload: 262_144 }).on('connection', (ws) => {
   ws.on('message', (data) => hub.receive(ws, data.toString()));
   ws.on('close', () => hub.leave(ws));
   ws.on('error', () => ws.terminate());

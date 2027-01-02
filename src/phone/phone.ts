@@ -154,7 +154,7 @@ function makeScreen(view: View): Screen {
     case 'place':
       return placeScreen(view);
     case 'draw':
-      return makeDrawing(view.prompt, SLOTS[slot!].color, act);
+      return makeDrawing(view.prompt, SLOTS[slot!].color, act, view.under);
     case 'write':
       return writeScreen(view);
     case 'vote':
@@ -163,7 +163,13 @@ function makeScreen(view: View): Screen {
         el(
           'div',
           { class: 'choices' },
-          ...view.options.map((o) => el('button', { text: o.text, onclick: () => act({ a: 'vote', id: o.id }) })),
+          ...view.options.map((o) =>
+            el('button', {
+              text: o.text,
+              pressed: view.picked === undefined ? undefined : view.picked === o.id,
+              onclick: () => act({ a: 'vote', id: o.id }),
+            }),
+          ),
         ),
       );
     case 'results':

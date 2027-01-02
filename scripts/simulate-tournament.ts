@@ -14,7 +14,7 @@ await tv.waitForTimeout(300);
 for (let n = 1; n <= 5; n++) {
   const id = await scene();
   console.log(`Game ${n}: ${id}`);
-  if (id === 'trails' || id === 'sumo' || id === 'color-panic') {
+  if (id === 'trails' || id === 'sumo' || id === 'color-panic' || id === 'hot-bomb') {
     await tv.waitForTimeout(200);
     await shot(`${id}-ready`);
     await rules((r) => (r.timeLeft = 0.1));
@@ -37,6 +37,10 @@ for (let n = 1; n <= 5; n++) {
       await touch(phones[0], 'touchEnd', []);
       await Promise.all(phones.slice(1).map((q) => drag(q, '.aim', [[0.5, 0.5], [0.4, 0.5], [0.3, 0.45]])));
       await tv.waitForTimeout(250);
+    } else if (id === 'hot-bomb') {
+      await hold(0.35);
+      await tv.waitForTimeout(400);
+      await release();
     } else {
       await until((r) => r.stage === 'call');
       await hold(0.35);

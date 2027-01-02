@@ -26,6 +26,8 @@ export class ResultsScene extends Scene {
   create({ tournament, id, scores }: Session & { id: GameId; scores: [string, number][] }) {
     this.session = { tournament };
     this.id = id;
+    // Someone may have left for good. Tournaments need 3, and only some games need more.
+    while (tournament?.next && gameById(tournament.next).needs > 3 && !this.enough(tournament.next)) tournament.skip();
     this.next = tournament?.next;
     this.left = NEXT_SECONDS;
     const game = gameById(id);
@@ -83,15 +85,19 @@ export class ResultsScene extends Scene {
     } else if (!this.enough(this.id)) {
       this.scene.start('lobby');
     } else if (tournament) {
-      const again = new Tournament();
+      const again = new Tournament(this.here());
       this.scene.start(again.next, { tournament: again } satisfies Session);
     } else {
       this.scene.start(this.id, this.session);
     }
   }
 
+  private here(): number {
+    return room.players.filter((p) => p.connected).length;
+  }
+
   private enough(id: GameId): boolean {
-    return room.players.filter((p) => p.connected).length >= gameById(id).needs;
+    return this.here() >= gameById(id).needs;
   }
 
   private viewWith(title: string, standing: string): View {

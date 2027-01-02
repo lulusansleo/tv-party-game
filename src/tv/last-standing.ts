@@ -7,6 +7,7 @@ import { look, MUTED, text, TopBar } from './look.ts';
 export abstract class LastStandingScene<G extends LastStanding> extends GameScene<G> {
   /** One line on how to play, shown before the first round. */
   protected abstract readonly howTo: string;
+  protected readonly showClock: boolean = true;
   private bar!: TopBar;
   private big!: GameObjects.Text;
   private small!: GameObjects.Text;
@@ -34,7 +35,7 @@ export abstract class LastStandingScene<G extends LastStanding> extends GameScen
     }
     this.bar.update(
       [...g.scores].map(([key, score]) => ({ key, label: `${look(key).name} ${score}`, dim: !g.isIn(key) })),
-      g.phase === 'play' ? g.timeLeft : null,
+      g.phase === 'play' && this.showClock ? g.timeLeft : null,
     );
     const ready = g.phase === 'ready';
     const big = ready ? (g.timeLeft > 3 ? `Round ${g.round} of ${g.rounds}` : String(Math.ceil(g.timeLeft))) : g.phase === 'score' ? g.headline : '';

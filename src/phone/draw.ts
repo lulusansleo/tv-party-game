@@ -1,4 +1,4 @@
-import { MAX_STROKE_NUMBERS, MAX_STROKES, PAPER } from '../shared/protocol.ts';
+import { MAX_LINE_NUMBERS, MAX_STROKE_NUMBERS, MAX_STROKES, PAPER, SLOTS } from '../shared/protocol.ts';
 import type { Act, Stroke } from '../shared/protocol.ts';
 import { el } from './dom.ts';
 
@@ -7,9 +7,16 @@ const INK = '#1b1926';
 const MIN_STEP = 6;
 const SEND_EVERY_MS = 250;
 
-/** The drawing pad. Strokes go to the TV while drawing, so nothing is lost when time runs out. */
-export function makeDrawing(prompt: string, color: string, send: (act: Act) => void) {
-  const inks = [INK, color];
+type Line = { slot: number; points: number[] };
+
+/**
+ * The drawing pad. Strokes go to the TV while drawing, so nothing is lost when time runs out.
+ * With `under`, it shows what others drew and takes a single line.
+ */
+export function makeDrawing(prompt: string, color: string, send: (act: Act) => void, under?: Line[]) {
+  const inks = under ? [color] : [INK, color];
+  const maxStrokes = under ? 1 : MAX_STROKES;
+  const maxNumbers = under ? MAX_LINE_NUMBERS : MAX_STROKE_NUMBERS;
   const strokes: Stroke[] = [];
   let ink = 0;
   let active: Stroke | null = null;
@@ -24,13 +31,15 @@ export function makeDrawing(prompt: string, color: string, send: (act: Act) => v
   const redraw = () => {
     ctx.clearRect(0, 0, PAPER, PAPER);
     ctx.lineWidth = 14;
-    for (const s of strokes) {
-      ctx.strokeStyle = inks[s.ink];
+    const line = (color: string, points: number[]) => {
+      ctx.strokeStyle = color;
       ctx.beginPath();
-      ctx.moveTo(s.points[0], s.points[1]);
-      for (let i = 0; i < s.points.length; i += 2) ctx.lineTo(s.points[i], s.points[i + 1]);
+      ctx.moveTo(points[0], points[1]);
+      for (let i = 0; i < points.length; i += 2) ctx.lineTo(points[i], points[i + 1]);
       ctx.stroke();
-    }
+    };
+    for (const l of under ?? []) line(SLOTS[l.slot].color, l.points);
+    for (const s of strokes) line(inks[s.ink], s.points);
     done.disabled = undo.disabled = clear.disabled = strokes.length === 0;
   };
   const sendStroke = (i: number) => send({ a: 'stroke', i, ...strokes[i] });
@@ -41,7 +50,7 @@ export function makeDrawing(prompt: string, color: string, send: (act: Act) => v
   };
 
   canvas.onpointerdown = (e) => {
-    if (active || strokes.length >= MAX_STROKES) return;
+    if (active || strokes.length >= maxStrokes) return;
     e.preventDefault();
     canvas.setPointerCapture(e.pointerId);
     const [x, y] = pointAt(e);
@@ -56,7 +65,7 @@ export function makeDrawing(prompt: string, color: string, send: (act: Act) => v
     if (Math.hypot(x - p[p.length - 2], y - p[p.length - 1]) < MIN_STEP) return;
     p.push(x, y);
     redraw();
-    if (p.length >= MAX_STROKE_NUMBERS) finish();
+    if (p.length >= maxNumbers) finish();
     else if (e.timeStamp - sentAt > SEND_EVERY_MS) {
       sentAt = e.timeStamp;
       sendStroke(strokes.length - 1);
@@ -91,7 +100,7 @@ export function makeDrawing(prompt: string, color: string, send: (act: Act) => v
     pen.setAttribute('aria-label', i === 0 ? 'Black pen' : 'Color pen');
     return pen;
   });
-  const tools = el('div', { class: 'tools' }, el('h1', { text: `Draw: ${prompt}` }), ...pens, undo, clear, done);
+  const tools = el('div', { class: 'tools' }, el('h1', { text: under ? `One line: ${prompt}` : `Draw: ${prompt}` }), ...(under ? [undo] : [...pens, undo, clear]), done);
   const node = el('div', { class: 'fill draw' }, canvas, tools);
 
   // The largest square that leaves room for the tools, in either orientation.

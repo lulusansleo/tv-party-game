@@ -53,10 +53,10 @@ export function setButtons(b: Body, buttons: number): void {
   b.buttons = buttons;
 }
 
-export function step(b: Body, platforms: readonly Platform[], dt = STEP): void {
+export function step(b: Body, platforms: readonly Platform[], dt = STEP, runSpeed = FEEL.runSpeed): void {
   const direction = (b.buttons & RIGHT ? 1 : 0) - (b.buttons & LEFT ? 1 : 0);
   const accel = (b.grounded ? FEEL.groundAccel : FEEL.airAccel) * dt;
-  const target = direction * FEEL.runSpeed;
+  const target = direction * runSpeed;
   b.vx += Math.max(-accel, Math.min(accel, target - b.vx));
 
   b.coyote = b.grounded ? FEEL.coyote : Math.max(0, b.coyote - dt);
