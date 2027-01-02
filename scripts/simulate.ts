@@ -2,13 +2,14 @@
  * Plays Trap Run and Bad Art with simulated phones and saves screenshots.
  * Usage: npm start, then node scripts/simulate.ts [phones] [output folder]
  */
-import { browser, check, drag, finish, out, phones, rules, shot, snap, touch, tv, until } from './phones.ts';
+import { browser, check, drag, finish, japanese, out, phones, rules, shot, snap, touch, tv, until } from './phones.ts';
+import { t } from '../src/shared/lang.ts';
 
 await shot('1-lobby');
 await snap('1-lobby');
 
 // Trap Run
-await phones[0].page.click('text=Trap Run');
+await phones[0].page.click(`text=${t('Trap Run')}`);
 await Promise.all(phones.map((p) => p.page.waitForSelector('.track')));
 await Promise.all(phones.map((p, i) => p.page.click(`.parts button >> nth=${i % 3}`)));
 const before = await rules((r) => [...r.builders.values()].map((b: any) => b.x));
@@ -47,14 +48,14 @@ await until((r) => r.phase === 'score');
 await tv.waitForTimeout(200);
 await shot('4-score');
 await rules((r) => (r.timeLeft = 0.1));
-await phones[0].page.waitForSelector('text=You won!');
+await phones[0].page.waitForSelector(`text=${t('You won!')}`);
 await tv.waitForTimeout(1000);
 await shot('5-results');
 await snap('5-results');
 
 // Bad Art
-await phones[1].page.click('text=Pick another game');
-await phones[1].page.click('text=Bad Art');
+await phones[1].page.click(`text=${t('Pick another game')}`);
+await phones[1].page.click(`text=${t('Bad Art')}`);
 await Promise.all(phones.map((p) => p.page.waitForSelector('canvas')));
 const face: [number, number][][] = [
   Array.from({ length: 25 }, (_, i) => [0.5 + 0.35 * Math.cos(i / 3.8), 0.5 + 0.35 * Math.sin(i / 3.8)]),
@@ -72,7 +73,7 @@ await Promise.all(
 );
 await snap('6-draw');
 await shot('6-draw');
-await Promise.all(phones.map((p) => p.page.click('text=Done')));
+await Promise.all(phones.map((p) => p.page.click(`text=${t('Done')}`)));
 await until((r) => r.phase === 'write');
 check((await rules((r) => r.drawings.map((d: any) => d.strokes.length))).every((n: number) => n === 4), 'strokes were lost');
 await tv.waitForTimeout(300);
@@ -82,8 +83,10 @@ const guessers = phones.filter((_, i) => i !== artist);
 await guessers[0].page.screenshot({ path: `${out}/7-write-phone.png` });
 await Promise.all(
   guessers.map(async (p, i) => {
-    await p.page.fill('input', ['a very sad pancake', 'my uncle on holiday', 'the moon, but angry', 'nobody knows', 'help', 'a sock', 'forty wide characters go in this title!!'][i]);
-    await p.page.click('#screen >> text=Send');
+    await p.page.fill('input', (japanese
+        ? ['とても悲しいホットケーキ', '休暇中のおじさん', '怒っている月', '誰も知らない', '助けて', '靴下', '四十文字までの長い題名もここに入るかどうか確かめるための題名なのでとても長いのです'.slice(0, 40)]
+        : ['a very sad pancake', 'my uncle on holiday', 'the moon, but angry', 'nobody knows', 'help', 'a sock', 'forty wide characters go in this title!!'])[i]);
+    await p.page.click(`#screen >> text=${t('Send')}`);
   }),
 );
 await until((r) => r.phase === 'vote');
@@ -97,10 +100,10 @@ await shot('9-reveal');
 
 // A phone that reloads gets its screen back, and "End game" takes two taps.
 await phones[0].page.reload();
-await phones[0].page.click('text=Join >> nth=-1');
-await phones[0].page.waitForSelector('text=Look at the TV');
+await phones[0].page.click(`text=${t('Join')} >> nth=-1`);
+await phones[0].page.waitForSelector(`text=${t('Look at the TV')}`);
 await phones[0].page.click('#quit');
 await phones[0].page.click('#quit');
-await Promise.all(phones.map((p) => p.page.waitForSelector('text=Trap Run')));
+await Promise.all(phones.map((p) => p.page.waitForSelector(`text=${t('Trap Run')}`)));
 
 await finish();

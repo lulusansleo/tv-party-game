@@ -6,6 +6,7 @@ import type { Rect } from '../shared/physics.ts';
 import { Avatars } from './avatar.ts';
 import { GameScene } from './game-scene.ts';
 import { INK, look, number, PANEL, text, TopBar } from './look.ts';
+import { t } from '../shared/lang.ts';
 
 interface GhostView {
   kind: PartKind;
@@ -51,7 +52,7 @@ export class TrapRunScene extends GameScene<TrapRun> {
       })),
       g.phase === 'score' ? null : g.timeLeft,
     );
-    const title = g.phase === 'place' ? `Round ${g.round}: add a part with your phone` : '';
+    const title = g.phase === 'place' ? t('Round {n}: add a part with your phone', { n: g.round }) : '';
     if (this.title.text !== title) this.title.setText(title);
     this.drawParts(dt);
     this.drawGhosts();
@@ -108,7 +109,7 @@ export class TrapRunScene extends GameScene<TrapRun> {
         view.tag.setName(`${shape} ${name}`);
         this.ghosts.set(key, view);
       }
-      const label = ghost.ok ? view.tag.name : ghost.kind === 'bomb' ? 'Move onto a part' : "Can't go here";
+      const label = ghost.ok ? view.tag.name : ghost.kind === 'bomb' ? t('Move onto a part') : t("Can't go here");
       if (view.tag.text !== label) view.tag.setText(label);
       view.art.setPosition(ghost.x + ghost.w / 2, ghost.y + ghost.h / 2).setAlpha(ghost.ok ? 0.95 : 0.35);
       view.tag.setPosition(ghost.x + ghost.w / 2, ghost.y - 8);

@@ -3,6 +3,7 @@ import type { Act, PlayerInfo, View } from '../shared/protocol.ts';
 import { shuffle } from './game.ts';
 import type { Game, Random } from './game.ts';
 import { WORDS } from './words.ts';
+import { lang, t } from '../shared/lang.ts';
 
 export const SECRET_SECONDS = 9;
 export const LINE_SECONDS = 20;
@@ -65,35 +66,36 @@ export class FakeArtist implements Game {
   }
 
   viewFor(key: string): View {
-    if (!this.cast.includes(key)) return { v: 'wait', title: 'You play next game', text: 'This one has started' };
+    if (!this.cast.includes(key)) return { v: 'wait', title: t('You play next game'), text: t('This one has started') };
+    const { category } = this;
     const fake = key === this.faker;
-    const title = fake ? 'You are the faker!' : this.word;
+    const title = fake ? t('You are the faker!') : this.word;
     const hurry = this.timeLeft <= 5;
     if (this.phase === 'secret') {
-      const text = fake ? `The others know the word. You only know it is from "${this.category}".` : 'Draw this together. One of you doesn\'t know the word.';
+      const text = fake ? t('The others know the word. You only know it is from "{category}".', { category }) : t("Draw this together. One of you doesn't know the word.");
       return { v: 'wait', title, text };
     }
     if (this.phase === 'draw') {
-      if (key !== this.artist) return { v: 'wait', title, text: `From "${this.category}". Wait for your turn.` };
+      if (key !== this.artist) return { v: 'wait', title, text: t('From "{category}". Wait for your turn.', { category }) };
       return {
         v: 'draw',
         round: this.turn,
-        prompt: fake ? `Fake it: something from "${this.category}"` : this.word,
+        prompt: fake ? t('Fake it: something from "{category}"', { category }) : this.word,
         under: this.lines.map((l) => ({ slot: this.slotOf(l.key), points: l.points })),
         hurry,
       };
     }
     if (this.phase === 'vote') {
-      if (this.votes.has(key)) return { v: 'wait', title: 'Voted!', text: 'Waiting for the others' };
+      if (this.votes.has(key)) return { v: 'wait', title: t('Voted!'), text: t('Waiting for the others') };
       const options = this.cast.flatMap((k, id) => (k === key ? [] : [{ id, text: this.label(k) }]));
-      return { v: 'vote', id: this.round, question: 'Who is the faker?', options, hurry };
+      return { v: 'vote', id: this.round, question: t('Who is the faker?'), options, hurry };
     }
     if (this.phase === 'guess' && fake) {
       const options = this.choices.map((text, id) => ({ id, text }));
       // The id must differ from the vote's, so that the phone shows new buttons.
-      return { v: 'vote', id: 100 + this.round, question: 'Caught! Find the word and you still win', options, hurry };
+      return { v: 'vote', id: 100 + this.round, question: t('Caught! Find the word and you still win'), options, hurry };
     }
-    return { v: 'wait', title: 'Look at the TV' };
+    return { v: 'wait', title: t('Look at the TV') };
   }
 
   act(key: string, act: Act): void {
@@ -148,13 +150,13 @@ export class FakeArtist implements Game {
   }
 
   private pickWord(): void {
-    const all = Object.entries(WORDS).flatMap(([category, words]) => words.map((word) => ({ category, word })));
-    if (used.size >= all.length) used.clear();
+    const all = Object.entries(WORDS[lang()]).flatMap(([category, words]) => words.map((word) => ({ category, word })));
+    if (all.every((w) => used.has(w.word))) used.clear();
     const [pick] = shuffle(all.filter((w) => !used.has(w.word)), this.random);
     used.add(pick.word);
     this.category = pick.category;
     this.word = pick.word;
-    const decoys = shuffle(WORDS[pick.category].filter((w) => w !== pick.word), this.random).slice(0, GUESS_CHOICES - 1);
+    const decoys = shuffle(WORDS[lang()][pick.category].filter((w) => w !== pick.word), this.random).slice(0, GUESS_CHOICES - 1);
     this.choices = shuffle([pick.word, ...decoys], this.random);
   }
 
@@ -210,6 +212,6 @@ export class FakeArtist implements Game {
 
   private label(key: string): string {
     const p = this.players.find((x) => x.key === key);
-    return p ? `${SLOTS[p.slot].shape} ${p.name}` : 'Someone who left';
+    return p ? `${SLOTS[p.slot].shape} ${p.name}` : t('Someone who left');
   }
 }

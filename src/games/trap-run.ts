@@ -3,6 +3,8 @@ import type { Body, Platform, Rect } from '../shared/physics.ts';
 import type { Act, PlayerInfo, View } from '../shared/protocol.ts';
 import { shuffle } from './game.ts';
 import type { Game, Random } from './game.ts';
+import { t } from '../shared/lang.ts';
+import type { Text } from '../shared/lang.ts';
 
 export const PLACE_SECONDS = 35;
 export const RUN_SECONDS = 45;
@@ -129,18 +131,18 @@ export class TrapRun implements Game {
   viewFor(key: string): View {
     const builder = this.builders.get(key);
     const runner = this.runners.get(key);
-    if (this.phase === 'score') return { v: 'wait', title: this.headline, text: 'Next round soon' };
+    if (this.phase === 'score') return { v: 'wait', title: this.headline, text: t('Next round soon') };
     if (this.phase === 'run') {
-      if (!runner) return { v: 'wait', title: 'You play next round' };
+      if (!runner) return { v: 'wait', title: t('You play next round') };
       if (runner.state === 'running') return { v: 'pad', keys: 'jump' };
-      return runner.state === 'home' ? { v: 'wait', title: 'You made it!' } : { v: 'wait', title: 'You are out!' };
+      return runner.state === 'home' ? { v: 'wait', title: t('You made it!') } : { v: 'wait', title: t('You are out!') };
     }
-    if (!builder) return { v: 'wait', title: 'You play next round' };
-    if (builder.placed) return { v: 'wait', title: 'Placed!', text: 'Waiting for the others' };
+    if (!builder) return { v: 'wait', title: t('You play next round') };
+    if (builder.placed) return { v: 'wait', title: t('Placed!'), text: t('Waiting for the others') };
     return {
       v: 'place',
       round: this.round,
-      parts: builder.offers.map((kind) => ({ name: PARTS[kind].name, about: PARTS[kind].about })),
+      parts: builder.offers.map((kind) => ({ name: t(PARTS[kind].name), about: t(PARTS[kind].about) })),
       picked: builder.picked,
       hurry: this.timeLeft <= 10,
     };
@@ -310,15 +312,15 @@ export class TrapRun implements Game {
     const home = this.homeOrder.length;
     this.roundsWithoutWinner = home === 0 ? this.roundsWithoutWinner + 1 : 0;
     this.gains = [];
-    if (home === 0) this.headline = 'Too hard! No points';
-    else if (home === this.runners.size) this.headline = 'Too easy! No points';
+    if (home === 0) this.headline = t('Too hard! No points');
+    else if (home === this.runners.size) this.headline = t('Too easy! No points');
     else {
-      this.headline = home === 1 ? 'Only one made it!' : `${home} made it!`;
+      this.headline = home === 1 ? t('Only one made it!') : t('{n} made it!', { n: home });
       for (const key of this.runners.keys()) {
         const gain: Gain = { key, points: 0, reasons: [] };
-        const add = (points: number, reason: string) => {
+        const add = (points: number, reason: Text) => {
           gain.points += points;
-          gain.reasons.push(`${reason} +${points}`);
+          gain.reasons.push(`${t(reason)} +${points}`);
         };
         if (this.homeOrder.includes(key)) add(3, 'Finished');
         if (home > 1 && this.homeOrder[0] === key) add(1, 'First');

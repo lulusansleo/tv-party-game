@@ -2,11 +2,13 @@ import type { GameObjects } from 'phaser';
 import type { LastStanding } from '../games/last-standing.ts';
 import { GameScene } from './game-scene.ts';
 import { look, MUTED, text, TopBar } from './look.ts';
+import { t } from '../shared/lang.ts';
+import type { Text } from '../shared/lang.ts';
 
 /** What the quick games share: scores, the countdown, and who won the round. */
 export abstract class LastStandingScene<G extends LastStanding> extends GameScene<G> {
   /** One line on how to play, shown before the first round. */
-  protected abstract readonly howTo: string;
+  protected abstract readonly howTo: Text;
   protected readonly showClock: boolean = true;
   private bar!: TopBar;
   private big!: GameObjects.Text;
@@ -38,9 +40,9 @@ export abstract class LastStandingScene<G extends LastStanding> extends GameScen
       g.phase === 'play' && this.showClock ? g.timeLeft : null,
     );
     const ready = g.phase === 'ready';
-    const big = ready ? (g.timeLeft > 3 ? `Round ${g.round} of ${g.rounds}` : String(Math.ceil(g.timeLeft))) : g.phase === 'score' ? g.headline : '';
+    const big = ready ? (g.timeLeft > 3 ? t('Round {n} of {all}', { n: g.round, all: g.rounds }) : String(Math.ceil(g.timeLeft))) : g.phase === 'score' ? g.headline : '';
     const gains = [...g.gains].filter(([, n]) => n).map(([key, n]) => `${look(key).name} +${n}`);
-    const small = ready && g.round === 1 ? this.howTo : g.phase === 'score' ? gains.join('   ') : '';
+    const small = ready && g.round === 1 ? t(this.howTo) : g.phase === 'score' ? gains.join('   ') : '';
     if (this.big.text !== big) this.big.setText(big);
     if (this.small.text !== small) this.small.setText(small);
     this.drawRound(dt);

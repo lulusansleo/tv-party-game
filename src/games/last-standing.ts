@@ -1,6 +1,7 @@
 import { STEP } from '../shared/physics.ts';
 import type { Act, PlayerInfo, View } from '../shared/protocol.ts';
 import type { Game } from './game.ts';
+import { t } from '../shared/lang.ts';
 
 const READY_SECONDS = 3;
 /** The first round leaves time to read how the game works. */
@@ -41,8 +42,8 @@ export abstract class LastStanding implements Game {
   act(_key: string, _act: Act): void {}
 
   viewFor(key: string): View {
-    if (this.phase === 'score') return { v: 'wait', title: this.headline, text: this.round < this.rounds ? 'Next round soon' : '' };
-    if (!this.isIn(key)) return this.outAt.has(key) ? { v: 'wait', title: 'You are out!' } : { v: 'wait', title: 'You play next round' };
+    if (this.phase === 'score') return { v: 'wait', title: this.headline, text: this.round < this.rounds ? t('Next round soon') : '' };
+    if (!this.isIn(key)) return this.outAt.has(key) ? { v: 'wait', title: t('You are out!') } : { v: 'wait', title: t('You play next round') };
     return this.controls(key);
   }
 
@@ -110,11 +111,11 @@ export abstract class LastStanding implements Game {
     for (const [key, points] of this.gains) this.scores.set(key, this.scores.get(key)! + points);
     const last = Math.max(...times);
     const best = [...this.outAt].filter(([, at]) => at === last).map(([key]) => this.nameOf(key));
-    this.headline = best.length === 1 ? `${best[0]} survives!` : best.length === times.length ? 'Everyone ties!' : `${best.join(', ')} tie!`;
+    this.headline = best.length === 1 ? t('{name} survives!', { name: best[0] }) : best.length === times.length ? t('Everyone ties!') : t('{names} tie!', { names: best.join(', ') });
   }
 
   private nameOf(key: string): string {
-    return this.players.find((p) => p.key === key)?.name ?? 'Nobody';
+    return this.players.find((p) => p.key === key)?.name ?? t('Nobody');
   }
 
   private isHere(key: string): boolean {

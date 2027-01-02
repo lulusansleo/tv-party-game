@@ -6,7 +6,8 @@ import { SLOTS } from '../shared/protocol.ts';
 import { MUTED, PANEL, text } from './look.ts';
 import { GAMES, TOURNAMENT } from './menu.ts';
 import type { Session } from './menu.ts';
-import { code, joinUrl, room, siteName, status } from './net.ts';
+import { changeLang, code, joinUrl, room, siteName, status } from './net.ts';
+import { LANG_NAMES, lang, LANGS, t } from '../shared/lang.ts';
 
 const QR_SIZE = 380;
 
@@ -19,11 +20,13 @@ export class LobbyScene extends Scene {
   }
 
   create() {
-    text(this, 80, 64, 'Scan to join', 56);
+    text(this, 80, 64, t('Scan to join'), 56);
     this.drawQr(80, 160);
-    const address = text(this, 80, 556, `Or go to ${siteName}`, 24, MUTED, false);
+    const names = LANGS.map((l) => LANG_NAMES[l]).join(' / ');
+    text(this, 1200, 84, `${names}\n${t('Language: change it on any phone')}`, 20, MUTED, false).setOrigin(1, 0).setAlign('right').setLineSpacing(4);
+    const address = text(this, 80, 556, t('Or go to {site}', { site: siteName }), 24, MUTED, false);
     if (address.width > 440) address.setScale(440 / address.width);
-    text(this, 80, 588, `Code ${code}`, 40);
+    text(this, 80, 588, t('Code {code}', { code }), 40);
     this.hint = text(this, 80, 644, '', 24, MUTED, false);
 
     this.cards = SLOTS.map((slot, i) => {
@@ -33,10 +36,14 @@ export class LobbyScene extends Scene {
       text(this, x + 20, y + 41, slot.shape, 36, slot.color).setOrigin(0, 0.5);
       return text(this, x + 76, y + 41, '', 28).setOrigin(0, 0.5);
     });
-    text(this, 560, 568, `${GAMES.map((g) => g.name).join(', ')}.\nOr play a tournament of five games, with 3 or more players.`, 22, MUTED, false).setLineSpacing(8).setWordWrapWidth(660);
+    text(this, 560, 568, this.games(), 22, MUTED, false).setLineSpacing(8);
 
     room.listen({
       act: (_key, act) => {
+        if (act.a === 'lang' && act.lang !== lang()) {
+          changeLang(act.lang);
+          this.scene.restart();
+        }
         if (act.a !== 'game') return;
         const entry = [TOURNAMENT, ...GAMES].find((g) => g.id === act.id)!;
         if (this.here() < entry.needs) return;
@@ -50,18 +57,18 @@ export class LobbyScene extends Scene {
     const here = this.here();
     this.hint.setText(
       status.replaced
-        ? 'The game is open on another screen.'
+        ? t('The game is open on another screen.')
         : !status.online
-          ? 'Connecting…'
+          ? t('Connecting…')
           : here === 0
-            ? 'Use the same Wi-Fi as the TV for the best controls.'
-            : 'Pick a game on any phone.',
+            ? t('Use the same Wi-Fi as the TV for the best controls.')
+            : t('Pick a game on any phone.'),
     );
-    const games = [TOURNAMENT, ...GAMES].map(({ id, name, about, needs }) => ({ id, name, about, needs }));
-    for (const p of room.players) room.show(p.key, { v: 'lobby', players: here, games });
+    const games = [TOURNAMENT, ...GAMES].map(({ id, name, about, needs }) => ({ id, name: t(name), about: t(about), needs }));
+    for (const p of room.players) room.show(p.key, { v: 'lobby', players: here, games, lang: lang() });
     this.cards.forEach((card, slot) => {
       const p = room.players.find((x) => x.slot === slot);
-      card.setText(p?.name ?? 'Open').setAlpha(p?.connected ? 1 : 0.4);
+      card.setText(p?.name ?? t('Open')).setAlpha(p?.connected ? 1 : 0.4);
     });
   }
 
@@ -73,6 +80,12 @@ export class LobbyScene extends Scene {
     modules.data.forEach((dark, i) => {
       if (dark) g.fillRect(((i % modules.size) + 2) * cell, (Math.floor(i / modules.size) + 2) * cell, cell, cell);
     });
+  }
+
+  /** The names in lines of four, because Japanese has no spaces to break lines at. */
+  private games(): string {
+    const names = GAMES.map((g) => t(g.name));
+    return [names.slice(0, 4), names.slice(4)].map((line) => line.join('  ·  ')).join('\n') + `\n${t('Or play a tournament of five games, with 3 or more players.')}`;
   }
 
   private here(): number {

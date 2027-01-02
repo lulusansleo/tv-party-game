@@ -1,3 +1,6 @@
+import { LANGS } from './lang.ts';
+import type { Lang } from './lang.ts';
+
 /** Messages between phones and the TV. The TV runs the games and decides what each phone shows. */
 
 export const MAX_PLAYERS = 8;
@@ -32,7 +35,7 @@ export type MenuId = GameId | 'tournament';
 
 /** What a phone shows. `hurry` adds a warning without resetting what the player was doing. */
 export type View = (
-  | { v: 'lobby'; players: number; games: { id: MenuId; name: string; about: string; needs: number }[] }
+  | { v: 'lobby'; players: number; games: { id: MenuId; name: string; about: string; needs: number }[]; lang: Lang }
   /** `turn` has only left and right. */
   | { v: 'pad'; keys: 'jump' | 'turn' }
   | { v: 'aim' }
@@ -56,6 +59,7 @@ export interface Stroke {
 /** What a player does on a phone screen. */
 export type Act =
   | { a: 'game'; id: MenuId }
+  | { a: 'lang'; lang: Lang }
   | { a: 'again' }
   | { a: 'quit' }
   | { a: 'pick'; i: number }
@@ -81,6 +85,7 @@ export type TvToPhone =
   /** The phone page and the TV app are from different versions. */
   | { t: 'update'; who: 'tv' | 'phone' }
   | { t: 'joined'; slot: number; name: string }
+  | { t: 'lang'; lang: Lang }
   | { t: 'full' }
   | { t: 'replaced' }
   | { t: 'view'; view: View }
@@ -134,6 +139,8 @@ function parseAct(m: unknown): Act | null {
       return { a: m.a };
     case 'game':
       return m.id === 'tournament' || GAME_IDS.includes(m.id as GameId) ? { a: 'game', id: m.id as MenuId } : null;
+    case 'lang':
+      return LANGS.includes(m.lang as Lang) ? { a: 'lang', lang: m.lang as Lang } : null;
     case 'pick':
       return isIndex(m.i, 10) ? { a: 'pick', i: m.i } : null;
     case 'move':

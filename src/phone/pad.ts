@@ -1,6 +1,7 @@
 import { JUMP, LEFT, RIGHT } from '../shared/protocol.ts';
 import { el } from './dom.ts';
 import { buttonsAt } from './touch.ts';
+import { t } from '../shared/lang.ts';
 
 // Arrow keys and space, for trying the game from a laptop.
 const KEYBOARD: Record<string, number> = { ArrowLeft: LEFT, ArrowRight: RIGHT, ArrowUp: JUMP, Space: JUMP };
@@ -8,9 +9,9 @@ const KEYBOARD: Record<string, number> = { ArrowLeft: LEFT, ArrowRight: RIGHT, A
 /** The left and right buttons, with or without jump. Returns the element and a function that stops listening. */
 export function makePad(turnOnly: boolean, onChange: (buttons: number) => void): { node: HTMLElement; stop: () => void } {
   const keys = [
-    { bit: LEFT, node: key('◀', 'Left') },
-    { bit: RIGHT, node: key('▶', 'Right') },
-    ...(turnOnly ? [] : [{ bit: JUMP, node: key('▲', 'Jump', ' wide') }]),
+    { bit: LEFT, node: key('◀', t('Left')) },
+    { bit: RIGHT, node: key('▶', t('Right')) },
+    ...(turnOnly ? [] : [{ bit: JUMP, node: key('▲', t('Jump'), ' wide') }]),
   ];
   const node = el('div', { class: 'fill' }, ...keys.map((k) => k.node));
   let buttons = 0;

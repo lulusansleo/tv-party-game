@@ -1,3 +1,5 @@
+import { lang, t } from '../shared/lang.ts';
+import type { Lang } from '../shared/lang.ts';
 import { MAX_PLAYERS, parsePhoneMessage } from '../shared/protocol.ts';
 import type { Act, PlayerInfo, TvToPhone, View } from '../shared/protocol.ts';
 
@@ -51,6 +53,11 @@ export class Room {
     player.conn?.send({ t: 'view', view });
   }
 
+  /** Tells phones which language their own buttons should use. */
+  speak(lang: Lang): void {
+    for (const p of this.all) p.conn?.send({ t: 'lang', lang });
+  }
+
   receive(conn: Connection, raw: unknown): void {
     const m = parsePhoneMessage(raw);
     if (!m) return;
@@ -100,9 +107,10 @@ export class Room {
         conn.send({ t: 'full' });
         return;
       }
-      player = { key: id, name: name || `Player ${slot + 1}`, slot, conn, leftAt: 0, view: '' };
+      player = { key: id, name: name || t('Player {n}', { n: slot + 1 }), slot, conn, leftAt: 0, view: '' };
       this.all.push(player);
     }
+    conn.send({ t: 'lang', lang: lang() });
     conn.send({ t: 'joined', slot: player.slot, name: player.name });
     if (player.view) conn.send({ t: 'view', view: JSON.parse(player.view) });
     this.update();

@@ -29,9 +29,11 @@ const pickWord = (g: FakeArtist, right: boolean) => {
 };
 
 test('every word is there once, and each category has enough for the faker to choose from', () => {
-  const all = Object.values(WORDS).flat();
-  assert.equal(new Set(all).size, all.length);
-  assert.ok(Object.values(WORDS).every((w) => w.length >= 6));
+  for (const words of Object.values(WORDS)) {
+    const all = Object.values(words).flat();
+    assert.equal(new Set(all).size, all.length);
+    assert.ok(Object.values(words).every((w) => w.length >= 6));
+  }
 });
 
 test('only the faker is kept in the dark, and never draws first', () => {

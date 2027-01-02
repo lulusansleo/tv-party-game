@@ -23,8 +23,10 @@ function writing(count = 3) {
 const write = (g: BadArt, key: string, text: string, done = true) => g.act(key, { a: 'text', text, done });
 
 test('prompts fit on a phone and are all different', () => {
-  assert.equal(new Set(PROMPTS).size, PROMPTS.length);
-  assert.deepEqual(PROMPTS.filter((p) => p.length > MAX_TITLE_LENGTH), []);
+  for (const list of Object.values(PROMPTS)) {
+    assert.equal(new Set(list).size, list.length);
+    assert.deepEqual(list.filter((p) => p.length > MAX_TITLE_LENGTH), []);
+  }
 });
 
 test('points go to the finder, the artist and the liar', () => {

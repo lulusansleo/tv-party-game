@@ -3,13 +3,14 @@
  * Usage: npm start, then node scripts/simulate-tournament.ts [phones] [output folder]
  */
 import { check, drag, finish, phones, rules, shot, snap, touch, tv, until } from './phones.ts';
+import { t } from '../src/shared/lang.ts';
 
 const scene = () => tv.evaluate(() => (window as any).game.scene.getScenes(true)[0].sys.settings.key as string);
 const hold = (at: number) =>
   Promise.all(phones.map((p) => touch(p, 'touchStart', [[p.page.viewportSize()!.width * at, 250]])));
 const release = () => Promise.all(phones.map((p) => touch(p, 'touchEnd', [])));
 
-await phones[0].page.click('text=Tournament');
+await phones[0].page.click(`text=${t('Tournament')}`);
 await tv.waitForTimeout(300);
 for (let n = 1; n <= 5; n++) {
   const id = await scene();
@@ -68,15 +69,15 @@ for (let n = 1; n <= 5; n++) {
       r.over = true;
     });
   }
-  await Promise.all(phones.map((p) => p.page.waitForSelector(`text=${n < 5 ? 'Next game' : 'New tournament'}`)));
+  await Promise.all(phones.map((p) => p.page.waitForSelector(`text=${n < 5 ? t('Next game: {game}', { game: '' }) : t('New tournament')}`)));
   await tv.waitForTimeout(1000);
   if (n >= 4) {
     await shot(`results-${n}`);
     await snap(`results-${n}`);
   }
-  if (n < 5) await phones[1].page.click('text=Next game');
+  if (n < 5) await phones[1].page.click(`text=${t('Next game: {game}', { game: '' })}`);
   await tv.waitForTimeout(300);
 }
-await phones[0].page.click('text=Pick another game');
-await phones[0].page.waitForSelector('text=Tournament');
+await phones[0].page.click(`text=${t('Pick another game')}`);
+await phones[0].page.waitForSelector(`text=${t('Tournament')}`);
 await finish();

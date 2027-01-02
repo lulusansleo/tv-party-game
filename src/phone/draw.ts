@@ -1,6 +1,7 @@
 import { MAX_LINE_NUMBERS, MAX_STROKE_NUMBERS, MAX_STROKES, PAPER, SLOTS } from '../shared/protocol.ts';
 import type { Act, Stroke } from '../shared/protocol.ts';
 import { el } from './dom.ts';
+import { t } from '../shared/lang.ts';
 
 const INK = '#1b1926';
 /** Points closer than this are skipped, in paper units. */
@@ -84,9 +85,9 @@ export function makeDrawing(prompt: string, color: string, send: (act: Act) => v
     send({ a: 'strokes', n });
     redraw();
   };
-  const undo = el('button', { class: 'quiet', text: 'Undo', onclick: () => keep(strokes.length - 1) });
-  const clear = el('button', { class: 'quiet', text: 'Clear', onclick: () => keep(0) });
-  const done = el('button', { text: 'Done', onclick: () => send({ a: 'drawn' }) });
+  const undo = el('button', { class: 'quiet', text: t('Undo'), onclick: () => keep(strokes.length - 1) });
+  const clear = el('button', { class: 'quiet', text: t('Clear'), onclick: () => keep(0) });
+  const done = el('button', { text: t('Done'), onclick: () => send({ a: 'drawn' }) });
   const pens = inks.map((color, i) => {
     const pen = el('button', {
       class: 'ink',
@@ -97,10 +98,10 @@ export function makeDrawing(prompt: string, color: string, send: (act: Act) => v
       },
     });
     pen.style.background = color;
-    pen.setAttribute('aria-label', i === 0 ? 'Black pen' : 'Color pen');
+    pen.setAttribute('aria-label', i === 0 ? t('Black pen') : t('Color pen'));
     return pen;
   });
-  const tools = el('div', { class: 'tools' }, el('h1', { text: under ? `One line: ${prompt}` : `Draw: ${prompt}` }), ...(under ? [undo] : [...pens, undo, clear]), done);
+  const tools = el('div', { class: 'tools' }, el('h1', { text: under ? t('One line: {word}', { word: prompt }) : t('Draw: {title}', { title: prompt }) }), ...(under ? [undo] : [...pens, undo, clear]), done);
   const node = el('div', { class: 'fill draw' }, canvas, tools);
 
   // The largest square that leaves room for the tools, in either orientation.

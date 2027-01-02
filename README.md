@@ -23,6 +23,12 @@ Four quick games give a point for every player you outlast:
 
 Open Party Game on the TV, and scan the QR code with each phone. The phones and the TV need the internet, but no computer has to be on. Keep the phones on the same Wi-Fi as the TV: presses then go straight to it, and the dot on the phone is green. Otherwise they go through Supabase, which is slower.
 
+## Languages
+
+The game speaks English and Japanese. Switch on any phone, above the list of games. It changes for everyone, because players read each other's titles and share secret words, and the TV remembers it.
+
+All text is in `src/shared/lang.ts`, with the English text as the key. `npm run check` fails if new text has no translation. The drawing titles and secret words are separate lists for each language, in `src/games/prompts.ts` and `words.ts`.
+
 ## Put it online
 
 The phone page is on Cloudflare, and Supabase Realtime introduces phones to the TV. Both are free for this use.
@@ -88,4 +94,4 @@ To add a game, write its rules in `src/games/`, draw them in a `GameScene` in `s
 
 `npm run check` and `npm test`. To play alone, open the phone page in several tabs with a different number in each: `/?player=1`, `/?player=2` and so on.
 
-With the server running, `node scripts/simulate.ts` plays Trap Run and Bad Art with simulated phones, and `node scripts/simulate-tournament.ts` plays a tournament, and `node scripts/simulate-talking.ts 4` plays Fake Artist, Greedy Vault and Hot Bomb. They save screenshots in `dist/shots`. Set `RELAY_ONLY=1` to play without direct connections. They need Google Chrome, or a Chromium path in `CHROME`.
+With the server running, `node scripts/simulate.ts` plays Trap Run and Bad Art with simulated phones, and `node scripts/simulate-tournament.ts` plays a tournament, and `node scripts/simulate-talking.ts 4` plays Fake Artist, Greedy Vault and Hot Bomb. They save screenshots in `dist/shots`. Set `RELAY_ONLY=1` to play without direct connections. Set `GAME_LANG=ja` to play in Japanese and find text that was left in English. They need Google Chrome, or a Chromium path in `CHROME`.

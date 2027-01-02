@@ -1,5 +1,6 @@
 import type { Act } from '../shared/protocol.ts';
 import { el } from './dom.ts';
+import { t } from '../shared/lang.ts';
 
 /** A drag this long, in screen pixels, is full power. */
 const FULL_POWER = 130;
@@ -8,7 +9,7 @@ const TOO_SMALL = 0.12;
 /** Drag toward where you want to go and let go to launch. */
 export function makeAim(color: string, send: (act: Act) => void) {
   const canvas = el('canvas');
-  const node = el('div', { class: 'fill aim' }, el('div', { class: 'track', text: 'Drag the way you want to go, then let go' }), canvas);
+  const node = el('div', { class: 'fill aim' }, el('div', { class: 'track', text: t('Drag the way you want to go, then let go') }), canvas);
   let from: { x: number; y: number } | null = null;
   let aim = { x: 0, y: 0 };
   let frame = 0;

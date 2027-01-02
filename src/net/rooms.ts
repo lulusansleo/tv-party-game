@@ -10,7 +10,7 @@ export function newCode(): string {
 }
 
 export function cleanCode(text: string): string {
-  return [...text.toUpperCase()].filter((c) => LETTERS.includes(c)).slice(0, CODE_LENGTH).join('');
+  return [...text.normalize('NFKC').toUpperCase()].filter((c) => LETTERS.includes(c)).slice(0, CODE_LENGTH).join('');
 }
 
 /** crypto.randomUUID only exists on secure pages, and at home the page is plain http. */

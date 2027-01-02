@@ -6,6 +6,8 @@ import { look, MUTED, number, PANEL, text } from './look.ts';
 import { gameById } from './menu.ts';
 import type { Session } from './menu.ts';
 import { room } from './net.ts';
+import { ordinal, t } from '../shared/lang.ts';
+import type { Text } from '../shared/lang.ts';
 
 /** Between tournament games, the next one starts by itself after this long. */
 const NEXT_SECONDS = 20;
@@ -34,15 +36,20 @@ export class ResultsScene extends Scene {
     const inGame = ranking(scores);
     const rows = tournament ? ranking(tournament.totals) : inGame;
     const names = (list: typeof rows) => list.filter((r) => r.place === 1).map((r) => look(r.key).name);
-    const wins = (list: typeof rows, what: string) => {
+    const wins = (list: typeof rows, one: Text, tie: Text) => {
       const first = names(list);
-      return first.length > 1 ? `${first.join(', ')} tie${what && ` for ${what}`}!` : `${first[0]} wins${what && ` ${what}`}!`;
+      return t(first.length > 1 ? tie : one, { names: first.join(', '), game: t(game.name) });
     };
+    const winsGame = wins(inGame, '{names} wins {game}!', '{names} tie for {game}!');
 
     const final = tournament && !this.next;
-    const title = text(this, 640, 50, final ? wins(rows, 'the tournament') : wins(inGame, tournament ? game.name : ''), 52).setOrigin(0.5, 0);
+    const title = text(this, 640, 50, final ? wins(rows, '{names} wins the tournament!', '{names} tie for the tournament!') : tournament ? winsGame : wins(inGame, '{names} wins!', '{names} tie!'), 52).setOrigin(0.5, 0);
     if (title.width > 1200) title.setScale(1200 / title.width);
-    const about = !tournament ? game.name : final ? `Last game: ${wins(inGame, game.name)}` : `Tournament standings after game ${tournament.played} of ${tournament.order.length}`;
+    const about = !tournament
+      ? t(game.name)
+      : final
+        ? t('Last game: {result}', { result: winsGame })
+        : t('Tournament standings after game {n} of {all}', { n: tournament.played, all: tournament.order.length });
     text(this, 640, 118, about, 26, MUTED, false).setOrigin(0.5, 0);
     this.drawRows(rows, tournament?.latest);
     this.footer = text(this, 640, 676, '', 22, MUTED, false).setOrigin(0.5);
@@ -52,8 +59,8 @@ export class ResultsScene extends Scene {
     this.views.clear();
     for (const { key } of rows) {
       const place = (this.next ? placesInGame : places).get(key);
-      const standing = tournament ? `${ordinal(places.get(key)!)} in the tournament with ${tournament.totals.get(key)} points` : '';
-      this.views.set(key, this.viewWith(!place ? 'Game over' : place === 1 ? 'You won!' : `You came ${ordinal(place)}`, final ? '' : standing));
+      const standing = tournament ? t('{place} in the tournament with {points} points', { place: ordinal(places.get(key)!), points: tournament.totals.get(key)! }) : '';
+      this.views.set(key, this.viewWith(!place ? t('Game over') : place === 1 ? t('You won!') : t('You came {place}', { place: ordinal(place) }), final ? '' : standing));
     }
 
     room.listen({
@@ -65,16 +72,16 @@ export class ResultsScene extends Scene {
   }
 
   update(_time: number, delta: number) {
-    for (const p of room.players) room.show(p.key, this.views.get(p.key) ?? this.viewWith('Game over', ''));
+    for (const p of room.players) room.show(p.key, this.views.get(p.key) ?? this.viewWith(t('Game over'), ''));
     if (!this.next) {
-      this.footer.setText('Play again or pick another game on any phone');
+      this.footer.setText(t('Play again or pick another game on any phone'));
       return;
     }
     // Waits for enough players, so a tournament survives a break.
     const ready = this.enough(this.next);
     if (ready) this.left -= delta / 1000;
-    const name = gameById(this.next).name;
-    this.footer.setText(ready ? `Next: ${name}, in ${Math.max(0, Math.ceil(this.left))}` : `Next: ${name}. Waiting for more players.`);
+    const values = { game: t(gameById(this.next).name), seconds: Math.max(0, Math.ceil(this.left)) };
+    this.footer.setText(t(ready ? 'Next: {game}, in {seconds}' : 'Next: {game}. Waiting for more players.', values));
     if (this.left <= 0) this.goOn();
   }
 
@@ -102,8 +109,8 @@ export class ResultsScene extends Scene {
 
   private viewWith(title: string, standing: string): View {
     const { tournament } = this.session;
-    if (this.next) return { v: 'results', title, text: standing, again: `Next game: ${gameById(this.next).name}`, quit: 'End the tournament' };
-    return { v: 'results', title, text: standing, again: tournament ? 'New tournament' : 'Play again', quit: 'Pick another game' };
+    if (this.next) return { v: 'results', title, text: standing, again: t('Next game: {game}', { game: t(gameById(this.next).name) }), quit: t('End the tournament') };
+    return { v: 'results', title, text: standing, again: tournament ? t('New tournament') : t('Play again'), quit: t('Pick another game') };
   }
 
   private drawRows(rows: { key: string; score: number; place: number }[], latest?: Map<string, number>) {
@@ -123,8 +130,4 @@ export class ResultsScene extends Scene {
       if (gained) text(this, 1110, y + 23, `+${gained}`, 24, '#ffd23f').setOrigin(0, 0.5);
     });
   }
-}
-
-function ordinal(n: number): string {
-  return `${n}${{ 1: 'st', 2: 'nd', 3: 'rd' }[n] ?? 'th'}`;
 }

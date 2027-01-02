@@ -2,6 +2,7 @@ import type { Act, PlayerInfo, Stroke, View } from '../shared/protocol.ts';
 import { shuffle } from './game.ts';
 import type { Game, Random } from './game.ts';
 import { PROMPTS } from './prompts.ts';
+import { lang, t } from '../shared/lang.ts';
 
 export const DRAW_SECONDS = 80;
 export const WRITE_SECONDS = 45;
@@ -80,25 +81,25 @@ export class BadArt implements Game {
   }
 
   viewFor(key: string): View {
-    if (!this.cast.includes(key)) return { v: 'wait', title: 'You play next game', text: 'This one has started' };
+    if (!this.cast.includes(key)) return { v: 'wait', title: t('You play next game'), text: t('This one has started') };
     const hurry = this.timeLeft <= 10;
     if (this.phase === 'draw') {
       const d = this.drawings.find((x) => x.artist === key)!;
-      if (d.done) return { v: 'wait', title: 'Beautiful!', text: 'Waiting for the others' };
+      if (d.done) return { v: 'wait', title: t('Beautiful!'), text: t('Waiting for the others') };
       return { v: 'draw', round: this.round, prompt: d.prompt, hurry };
     }
-    if (this.phase === 'reveal') return { v: 'wait', title: 'Look at the TV' };
-    if (key === this.current.artist) return { v: 'wait', title: 'This one is yours!', text: 'Say nothing' };
+    if (this.phase === 'reveal') return { v: 'wait', title: t('Look at the TV') };
+    if (key === this.current.artist) return { v: 'wait', title: t('This one is yours!'), text: t('Say nothing') };
     if (this.phase === 'write') {
       const mine = this.answers.get(key);
-      if (mine?.done) return { v: 'wait', title: 'Nice one', text: 'Waiting for the others' };
-      return { v: 'write', id: this.step, question: 'Invent a title for this drawing', note: mine?.note, hurry };
+      if (mine?.done) return { v: 'wait', title: t('Nice one'), text: t('Waiting for the others') };
+      return { v: 'write', id: this.step, question: t('Invent a title for this drawing'), note: mine?.note, hurry };
     }
-    if (this.voteOf(key)) return { v: 'wait', title: 'Voted!', text: 'Waiting for the others' };
+    if (this.voteOf(key)) return { v: 'wait', title: t('Voted!'), text: t('Waiting for the others') };
     return {
       v: 'vote',
       id: this.step,
-      question: 'Which title is real?',
+      question: t('Which title is real?'),
       options: this.options.filter((o) => o.author !== key).map(({ id, text }) => ({ id, text })),
       hurry,
     };
@@ -140,8 +141,9 @@ export class BadArt implements Game {
   }
 
   private freshPrompts(count: number): string[] {
-    if (PROMPTS.length - used.size < count) used.clear();
-    const picked = shuffle(PROMPTS.filter((p) => !used.has(p)), this.random).slice(0, count);
+    const all = PROMPTS[lang()];
+    if (all.filter((p) => !used.has(p)).length < count) used.clear();
+    const picked = shuffle(all.filter((p) => !used.has(p)), this.random).slice(0, count);
     for (const p of picked) used.add(p);
     return picked;
   }
@@ -168,9 +170,9 @@ export class BadArt implements Game {
     const answer: Answer = { text, done: false, note: this.answers.get(key)?.note };
     this.answers.set(key, answer);
     if (!done || !text) return;
-    if (same(text, this.current.prompt)) answer.note = 'That is the real title! Invent another one.';
+    if (same(text, this.current.prompt)) answer.note = t('That is the real title! Invent another one.');
     else if ([...this.answers].some(([k, a]) => k !== key && a.done && same(a.text, text))) {
-      answer.note = 'Someone already wrote that. Try another one.';
+      answer.note = t('Someone already wrote that. Try another one.');
     } else answer.done = true;
   }
 
@@ -185,7 +187,7 @@ export class BadArt implements Game {
     // Finished titles first, so an unfinished copy is the one that gets dropped.
     for (const [key, a] of [...this.answers].sort(([, a], [, b]) => Number(b.done) - Number(a.done))) add(a.text, key);
     const taken = new Set(this.drawings.map((d) => d.prompt));
-    for (const extra of shuffle(PROMPTS.filter((p) => !taken.has(p)), this.random)) {
+    for (const extra of shuffle(PROMPTS[lang()].filter((p) => !taken.has(p)), this.random)) {
       if (options.length >= MIN_OPTIONS) break;
       add(extra, null);
     }
@@ -218,9 +220,14 @@ export class BadArt implements Game {
   }
 }
 
-/** Ignores case, accents, punctuation and small words, so "The haunted toilet!" matches "haunted toilet". */
+/**
+ * Ignores case, accents, punctuation and small words, so "The haunted toilet!" matches "haunted toilet".
+ * Hiragana matches katakana. Marks such as the one in が stay, because they make another letter.
+ */
 export function same(a: string, b: string): boolean {
   const plain = (s: string) =>
-    s.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase().replace(/[^\p{L}\p{N} ]/gu, '').replace(/\b(a|an|the)\b/g, '').replace(/\s+/g, ' ').trim();
+    s.normalize('NFKD').replace(/[\u0300-\u036f]/g, '').normalize('NFC').toLowerCase()
+      .replace(/[ァ-ヶ]/g, (c) => String.fromCharCode(c.charCodeAt(0) - 0x60))
+      .replace(/[^\p{L}\p{N} ]/gu, '').replace(/\b(a|an|the)\b/g, '').replace(/\s+/g, ' ').trim();
   return plain(a) === plain(b);
 }

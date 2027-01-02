@@ -2,6 +2,7 @@
 import { mkdirSync } from 'node:fs';
 import { chromium } from 'playwright-core';
 import type { CDPSession, Page } from 'playwright-core';
+import { LANG_NAMES, setLang, t } from '../src/shared/lang.ts';
 
 export const count = Number(process.argv[2] ?? 4);
 export const out = process.argv[3] ?? 'dist/shots';
@@ -15,6 +16,16 @@ export const browser = await chromium.launch({
 });
 const problems: string[] = [];
 export const check = (ok: boolean, problem: string) => ok || problems.push(problem);
+/** GAME_LANG=ja plays in Japanese and reports text that was left in English. */
+export const japanese = process.env.GAME_LANG === 'ja';
+const NAMES = ['Luan', 'Ana', 'Bo', 'Chloé', 'Dev', 'Emi', 'Farid', 'Maximilian12'];
+const findEnglish = (texts: string[], where: string) => {
+  if (!japanese) return;
+  for (const text of texts) {
+    const rest = [...NAMES, 'English', 'Wi-Fi', code].reduce((s, word) => s.replaceAll(word, ''), text).replace(/\S*(:\d+|\.dev)|\d+ ms/g, '');
+    if (/[A-Za-z]{2,}/.test(rest)) problems.push(`${where}: left in English: ${rest}`);
+  }
+};
 /** Tests the slower route, for networks where phones can't reach the TV directly. */
 const relayOnly = !!process.env.RELAY_ONLY;
 const watch = async (page: Page, who: string) => {
@@ -28,7 +39,14 @@ export const tv = await browser.newPage({ viewport: { width: 1280, height: 720 }
 await watch(tv, 'tv');
 await tv.goto(`${base}/tv?debug`);
 export const code = (await tv.evaluate(() => localStorage.getItem('code')))!;
-export const shot = (name: string) => tv.screenshot({ path: `${out}/${name}.png` });
+export const shot = async (name: string) => {
+  const texts = () => {
+    const read = (o: any): string[] => (!o.visible ? [] : o.list ? o.list.flatMap(read) : typeof o.text === 'string' ? [o.text] : []);
+    return (window as any).game.scene.getScenes(true)[0].children.list.flatMap(read) as string[];
+  };
+  findEnglish(await tv.evaluate(texts), `tv, ${name}`);
+  await tv.screenshot({ path: `${out}/${name}.png` });
+};
 /** Reads the rules of the game being played. */
 export const rules = <T>(read: (r: any) => T): Promise<T> =>
   tv.evaluate(`(${read})((g => g.scene.getScenes(true)[0].rules)(window.game))`) as Promise<T>;
@@ -44,9 +62,9 @@ for (let i = 0; i < count; i++) {
   const page = await context.newPage();
   await watch(page, `phone ${i + 1}`);
   await page.goto(`${base}/?room=${code}`);
-  await page.fill('#name', ['Luan', 'Ana', 'Bo', 'Chloé', 'Dev', 'Emi', 'Farid', 'Maximilian12'][i]);
-  await page.click('text=Join >> nth=-1');
-  await page.waitForSelector('text=Trap Run');
+  await page.fill('#name', NAMES[i]);
+  await page.click(`text=${t('Join')} >> nth=-1`);
+  await page.waitForSelector(`text=${t('Trap Run')}`);
   phones.push({ page, cdp: await context.newCDPSession(page), portrait });
 }
 await tv.waitForTimeout(4000);
@@ -54,7 +72,19 @@ for (const [i, { page }] of phones.entries()) {
   const direct = await page.locator('#delay.direct').count();
   check(!!direct !== relayOnly, `phone ${i + 1} is ${direct ? '' : 'not '}directly connected`);
 }
-export const snap = (name: string) => Promise.all([0, 1].map((i) => phones[i].page.screenshot({ path: `${out}/${name}-phone${i}.png` })));
+export const snap = (name: string) =>
+  Promise.all(
+    [0, 1].map(async (i) => {
+      findEnglish([await phones[i].page.innerText('body')], `phone, ${name}`);
+      await phones[i].page.screenshot({ path: `${out}/${name}-phone${i}.png` });
+    }),
+  );
+
+if (japanese) {
+  await phones[0].page.click(`text=${LANG_NAMES.ja}`);
+  setLang('ja');
+  await Promise.all(phones.map((p) => p.page.waitForSelector(`text=${t('Trap Run')}`)));
+}
 export const touch = (p: Phone, type: string, points: [number, number][]) =>
   p.cdp.send('Input.dispatchTouchEvent', { type: type as 'touchStart', touchPoints: points.map(([x, y], id) => ({ x, y, id })) });
 export const drag = async (p: Phone, selector: string, path: [number, number][]) => {

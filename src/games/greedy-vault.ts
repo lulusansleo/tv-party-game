@@ -1,5 +1,6 @@
 import type { Act, PlayerInfo, View } from '../shared/protocol.ts';
 import type { Game, Random } from './game.ts';
+import { t } from '../shared/lang.ts';
 
 export const PICK_SECONDS = 12;
 /** The first round leaves time to read how the game works. */
@@ -31,17 +32,17 @@ export class GreedyVault implements Game {
   }
 
   viewFor(key: string): View {
-    if (!this.scores.has(key)) return { v: 'wait', title: 'You play next round' };
+    if (!this.scores.has(key)) return { v: 'wait', title: t('You play next round') };
     if (this.phase === 'open') {
       const gold = this.gains.get(key);
-      if (gold) return { v: 'wait', title: `+${gold} gold!` };
-      return { v: 'wait', title: 'Nothing!', text: this.picks.has(key) ? 'Someone else picked your chest' : 'You didn\'t pick a chest' };
+      if (gold) return { v: 'wait', title: t('+{gold} gold!', { gold }) };
+      return { v: 'wait', title: t('Nothing!'), text: this.picks.has(key) ? t('Someone else picked your chest') : t("You didn't pick a chest") };
     }
     return {
       v: 'vote',
       id: this.round,
-      question: 'Pick a chest. Share it and you get nothing.',
-      options: this.chests.map((gold, id) => ({ id, text: `${gold} gold` })),
+      question: t('Pick a chest. Share it and you get nothing.'),
+      options: this.chests.map((gold, id) => ({ id, text: t('{gold} gold', { gold }) })),
       picked: this.picks.get(key) ?? -1,
       hurry: this.timeLeft <= 4,
     };

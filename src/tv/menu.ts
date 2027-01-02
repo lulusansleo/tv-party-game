@@ -8,6 +8,7 @@ import { Sumo } from '../games/sumo.ts';
 import type { Tournament } from '../games/tournament.ts';
 import { Trails } from '../games/trails.ts';
 import { TrapRun } from '../games/trap-run.ts';
+import type { Text } from '../shared/lang.ts';
 import type { GameId, PlayerInfo } from '../shared/protocol.ts';
 
 /** Passed from scene to scene. Without a tournament, a game is played on its own. */
@@ -17,8 +18,8 @@ export interface Session {
 
 interface MenuEntry {
   id: GameId;
-  name: string;
-  about: string;
+  name: Text;
+  about: Text;
   needs: number;
   /** In a tournament, `short` keeps each game to a few rounds. */
   create: (players: PlayerInfo[], short: boolean) => Game;

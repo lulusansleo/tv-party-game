@@ -2,6 +2,7 @@ import type { GameObjects } from 'phaser';
 import type { GreedyVault } from '../games/greedy-vault.ts';
 import { GameScene } from './game-scene.ts';
 import { look, MUTED, text, TopBar } from './look.ts';
+import { t } from '../shared/lang.ts';
 
 const WOOD = 0x8a5a2b;
 const LID = 0xa9713a;
@@ -33,9 +34,9 @@ export class GreedyVaultScene extends GameScene<GreedyVault> {
     if (id === this.stageId) return;
     this.stageId = id;
     this.stage.removeAll(true);
-    this.say(640, 120, g.round === g.rounds ? 'Last round!' : `Round ${g.round} of ${g.rounds}`, 52);
+    this.say(640, 120, g.round === g.rounds ? t('Last round!') : t('Round {n} of {all}', { n: g.round, all: g.rounds }), 52);
     const won = [...g.gains].map(([key, gold]) => `${look(key).name} +${gold}`).join('   ');
-    this.say(640, 190, picking ? 'Pick a chest on your phone. If two of you pick the same one, nobody gets it.' : won || 'Nobody gets any gold!', 28, picking ? MUTED : '#ffd23f');
+    this.say(640, 190, picking ? t('Pick a chest on your phone. If two of you pick the same one, nobody gets it.') : won || t('Nobody gets any gold!'), 28, picking ? MUTED : '#ffd23f');
     const width = 1200 / g.chests.length;
     g.chests.forEach((gold, i) => this.chest(40 + (i + 0.5) * width, gold, picking ? null : g.whoPicked(i)));
   }

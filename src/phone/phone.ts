@@ -7,6 +7,8 @@ import { makeAim } from './aim.ts';
 import { el } from './dom.ts';
 import { makeDrawing } from './draw.ts';
 import { makePad } from './pad.ts';
+import { firstLang, LANG_NAMES, LANGS, setLang, t } from '../shared/lang.ts';
+import type { Lang } from '../shared/lang.ts';
 
 const $ = (id: string) => document.getElementById(id)!;
 
@@ -63,6 +65,8 @@ function receive(m: TvToPhone) {
     document.documentElement.style.setProperty('--me', SLOTS[slot].color);
     $('tag').textContent = `${SLOTS[slot].shape} ${name}`;
     screen?.resend?.();
+  } else if (m.t === 'lang') {
+    speak(m.lang);
   } else if (m.t === 'view') {
     show(m.view);
   } else if (m.t === 'pong') {
@@ -71,26 +75,26 @@ function receive(m: TvToPhone) {
     $('delay').title = link?.direct ? 'Direct' : 'Through the internet';
     $('delay').classList.toggle('direct', link?.direct ?? false);
   } else if (m.t === 'full') {
-    stopWith('The game is full. It takes 8 players.');
+    stopWith(t('The game is full. It takes 8 players.'));
   } else if (m.t === 'replaced') {
-    stopWith('You opened the controller in another tab.');
+    stopWith(t('You opened the controller in another tab.'));
   } else if (m.t === 'update') {
-    stopWith(m.who === 'tv' ? 'The app on the TV needs an update.' : 'This page is out of date. Reload it.');
+    stopWith(m.who === 'tv' ? t('The app on the TV needs an update.') : t('This page is out of date. Reload it.'));
   }
 }
 
 function looking() {
   lookingSince = Date.now();
-  render(page(el('h1', { text: 'Looking for the TV…' }), el('p', { text: `Code ${code}` })));
+  render(page(el('h1', { text: t('Looking for the TV…') }), el('p', { text: t('Code {code}', { code }) })));
 }
 setInterval(() => {
   if (!lookingSince || Date.now() - lookingSince < PATIENCE_MS) return;
   lookingSince = 0;
   render(
     page(
-      el('h1', { text: `No game found with code ${code}` }),
-      el('p', { text: 'Is the game open on the TV, and is this the code it shows? Still looking.' }),
-      el('button', { class: 'quiet', text: 'Change the code', onclick: joinScreen }),
+      el('h1', { text: t('No game found with code {code}', { code }) }),
+      el('p', { text: t('Is the game open on the TV, and is this the code it shows? Still looking.') }),
+      el('button', { class: 'quiet', text: t('Change the code'), onclick: joinScreen }),
     ),
   );
 }, 500);
@@ -131,13 +135,15 @@ function makeScreen(view: View): Screen {
     case 'lobby':
       return page(
         badge(),
-        el('p', { text: view.players === 1 ? 'Waiting for more players' : 'Pick a game' }),
+        // An older TV app speaks only English.
+        ...(view.lang ? [languages(view.lang)] : []),
+        el('p', { text: view.players === 1 ? t('Waiting for more players') : t('Pick a game') }),
         el(
           'div',
           { class: 'choices' },
           ...view.games.map((g) => {
             const missing = g.needs - view.players;
-            const about = missing > 0 ? `Needs ${missing} more player${missing > 1 ? 's' : ''}` : g.about;
+            const about = missing > 1 ? t('Needs {n} more players', { n: missing }) : missing === 1 ? t('Needs 1 more player') : g.about;
             return el(
               'button',
               { disabled: missing > 0, onclick: () => act({ a: 'game', id: g.id }) },
@@ -189,6 +195,20 @@ function page(...children: Node[]): Screen {
   return { node: el('div', { class: 'page' }, ...children) };
 }
 
+function languages(now: Lang): HTMLElement {
+  const buttons = LANGS.map((lang) => el('button', { text: LANG_NAMES[lang], pressed: lang === now, onclick: () => act({ a: 'lang', lang }) }));
+  return el('div', { class: 'languages' }, ...buttons);
+}
+
+/** For text that stays on the page between screens. */
+function speak(lang: Lang) {
+  setLang(lang);
+  store.set('lang', lang);
+  $('hurry').textContent = t('Almost out of time!');
+  $('offline').textContent = t('Reconnecting…');
+  resetQuit();
+}
+
 function badge(): HTMLElement {
   return el('div', { class: 'badge', text: SLOTS[slot!].shape });
 }
@@ -202,7 +222,7 @@ function placeScreen(view: Extract<View, { v: 'place' }>): Screen {
       el('small', { text: p.about }),
     ),
   );
-  const track = el('div', { class: 'track', text: 'Drag here to move it on the TV' });
+  const track = el('div', { class: 'track', text: t('Drag here to move it on the TV') });
   let last: { x: number; y: number } | null = null;
   let waiting = { dx: 0, dy: 0 };
   let frame = 0;
@@ -223,7 +243,7 @@ function placeScreen(view: Extract<View, { v: 'place' }>): Screen {
     });
   };
   track.onpointerup = track.onpointercancel = () => (last = null);
-  const place = el('button', { text: 'Put it here', onclick: () => act({ a: 'place' }) });
+  const place = el('button', { text: t('Put it here'), onclick: () => act({ a: 'place' }) });
   return { node: el('div', { class: 'fill place' }, el('div', { class: 'parts' }, ...parts), track, place) };
 }
 
@@ -233,7 +253,7 @@ function writeScreen(view: Extract<View, { v: 'write' }>): Screen {
   // Drafts are sent too, so an unfinished title still counts when time runs out.
   input.oninput = () => send(false);
   const form = el('form', { class: 'page top' }, el('h1', { text: view.question }), el('p', { text: view.note ?? '' }), input);
-  const submit = el('button', { text: 'Send' });
+  const submit = el('button', { text: t('Send') });
   submit.type = 'submit';
   form.append(submit);
   form.onsubmit = (e) => {
@@ -255,7 +275,7 @@ function stopWith(text: string) {
   lookingSince = 0;
   $('offline').hidden = $('hurry').hidden = $('bar').hidden = true;
   render({
-    node: el('div', { class: 'page' }, el('h1', { text }), el('button', { text: 'Try again', onclick: () => location.reload() })),
+    node: el('div', { class: 'page' }, el('h1', { text }), el('button', { text: t('Try again'), onclick: () => location.reload() })),
   });
 }
 
@@ -265,23 +285,23 @@ function joinScreen() {
   lookingSince = 0;
   $('offline').hidden = $('bar').hidden = true;
   const codeInput = textInput(CODE_LENGTH, code);
-  codeInput.setAttribute('aria-label', 'Code on the TV');
-  codeInput.placeholder = 'Code on the TV';
+  codeInput.setAttribute('aria-label', t('Code on the TV'));
+  codeInput.placeholder = t('Code on the TV');
   codeInput.autocapitalize = 'characters';
   codeInput.id = 'code';
   const nameInput = textInput(MAX_NAME_LENGTH, name);
-  nameInput.setAttribute('aria-label', 'Your name');
-  nameInput.placeholder = 'Your name';
+  nameInput.setAttribute('aria-label', t('Your name'));
+  nameInput.placeholder = t('Your name');
   nameInput.id = 'name';
   const problem = el('p');
-  const submit = el('button', { text: 'Join' });
+  const submit = el('button', { text: t('Join') });
   submit.type = 'submit';
-  const form = el('form', { class: 'page top' }, el('h1', { text: 'Join the game' }), codeInput, nameInput, problem, submit);
+  const form = el('form', { class: 'page top' }, el('h1', { text: t('Join the game') }), codeInput, nameInput, problem, submit);
   form.onsubmit = (e) => {
     e.preventDefault();
     code = cleanCode(codeInput.value);
     if (code.length < CODE_LENGTH) {
-      problem.textContent = `The code on the TV has ${CODE_LENGTH} letters.`;
+      problem.textContent = t('The code on the TV has {n} letters.', { n: CODE_LENGTH });
       return;
     }
     codeInput.blur();
@@ -299,7 +319,7 @@ let quitTimer: number | undefined;
 function resetQuit() {
   clearTimeout(quitTimer);
   quitTimer = undefined;
-  $('quit').textContent = 'End game';
+  $('quit').textContent = t('End game');
 }
 $('quit').onclick = () => {
   if (quitTimer !== undefined) {
@@ -307,9 +327,10 @@ $('quit').onclick = () => {
     resetQuit();
     return;
   }
-  $('quit').textContent = 'End for everyone?';
+  $('quit').textContent = t('End for everyone?');
   quitTimer = window.setTimeout(resetQuit, 2500);
 };
 
 for (const type of ['contextmenu', 'gesturestart']) document.addEventListener(type, (e) => e.preventDefault());
+speak(firstLang(store.get('lang')));
 joinScreen();

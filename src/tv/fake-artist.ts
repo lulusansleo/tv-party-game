@@ -3,6 +3,7 @@ import type { FakeArtist } from '../games/fake-artist.ts';
 import { GameScene } from './game-scene.ts';
 import { look, MUTED, number, PANEL, text, TopBar } from './look.ts';
 import { paint } from './paper.ts';
+import { t } from '../shared/lang.ts';
 
 const X = 660;
 
@@ -43,20 +44,20 @@ export class FakeArtistScene extends GameScene<FakeArtist> {
     if (id === this.stageId) return;
     this.stageId = id;
     this.stage.removeAll(true);
-    this.say(60, 640, `From "${g.category}"`, 28);
+    this.say(60, 640, t('From "{category}"', { category: g.category }), 28);
     if (g.phase === 'secret') {
-      this.say(X, 150, g.rounds > 1 ? `Round ${g.round} of ${g.rounds}` : 'Fake Artist', 48);
-      this.say(X, 226, 'Look at your phone, and keep it hidden.\n\nEveryone knows the word except the faker.\nTake turns to add one line to the drawing.\nShow that you know the word, but don\'t\nmake it too easy for the faker.', 26, MUTED).setLineSpacing(8);
+      this.say(X, 150, g.rounds > 1 ? t('Round {n} of {all}', { n: g.round, all: g.rounds }) : t('Fake Artist'), 48);
+      this.say(X, 226, t('Look at your phone, and keep it hidden.\n\nEveryone knows the word except the faker.\nTake turns to add one line to the drawing.\nShow that you know the word, but don\'t\nmake it too easy for the faker.'), 26, MUTED).setLineSpacing(8);
     } else if (g.phase === 'draw') {
       const { name, shape, color } = look(g.artist!);
-      this.fit(this.say(X, 84, `${shape} ${name}, add one line`, 40, color));
+      this.fit(this.say(X, 84, t('{name}, add one line', { name: `${shape} ${name}` }), 40, color));
       this.showTurns();
     } else if (g.phase === 'vote') {
-      this.say(X, 200, 'Who is the faker?', 52);
-      this.say(X, 276, 'Whose lines look suspicious?\nTalk it over, then vote on your phone.', 28, MUTED).setLineSpacing(8);
+      this.say(X, 200, t('Who is the faker?'), 52);
+      this.say(X, 276, t('Whose lines look suspicious?\nTalk it over, then vote on your phone.'), 28, MUTED).setLineSpacing(8);
     } else if (g.phase === 'guess') {
-      this.fit(this.say(X, 200, `${look(g.faker).name} is the faker!`, 52, look(g.faker).color));
-      this.say(X, 276, 'They still win if they find the word.\nSay nothing!', 28, MUTED).setLineSpacing(8);
+      this.fit(this.say(X, 200, t('{name} is the faker!', { name: look(g.faker).name }), 52, look(g.faker).color));
+      this.say(X, 276, t('They still win if they find the word.\nSay nothing!'), 28, MUTED).setLineSpacing(8);
     } else {
       this.reveal();
     }
@@ -79,10 +80,10 @@ export class FakeArtistScene extends GameScene<FakeArtist> {
   private reveal() {
     const g = this.rules;
     const faker = look(g.faker);
-    const headline = !g.caught ? 'got away with it!' : g.fakerWon ? 'was caught, but knew the word!' : 'was caught!';
-    this.fit(this.say(X, 84, `${faker.shape} ${faker.name} ${headline}`, 40, faker.color));
-    this.say(X, 144, `The word was: ${g.word}`, 30);
-    if (g.caught && !g.fakerWon) this.say(X, 186, g.guess ? `${faker.name} guessed: ${g.guess}` : `${faker.name} didn't guess`, 22, MUTED);
+    const headline = !g.caught ? '{name} got away with it!' : g.fakerWon ? '{name} was caught, but knew the word!' : '{name} was caught!';
+    this.fit(this.say(X, 84, t(headline, { name: `${faker.shape} ${faker.name}` }), 40, faker.color));
+    this.say(X, 144, t('The word was: {word}', { word: g.word }), 30);
+    if (g.caught && !g.fakerWon) this.say(X, 186, g.guess ? t('{name} guessed: {word}', { name: faker.name, word: g.guess }) : t("{name} didn't guess", { name: faker.name }), 22, MUTED);
     let y = 236;
     for (const key of g.scores.keys()) {
       const voters = [...g.votes].filter(([, suspect]) => suspect === key).map(([voter]) => voter);
@@ -93,7 +94,7 @@ export class FakeArtistScene extends GameScene<FakeArtist> {
       voters.forEach((voter, i) => this.say(X + 544 - i * 28, y + 22, look(voter).shape, 24, look(voter).color).setOrigin(1, 0.5));
       y += 50;
     }
-    this.say(X + 560, 212, 'Votes', 18, MUTED).setOrigin(1, 0);
+    this.say(X + 560, 212, t('Votes'), 18, MUTED).setOrigin(1, 0);
   }
 
   private say(x: number, y: number, value: string, size: number, color = '#ffffff'): GameObjects.Text {
